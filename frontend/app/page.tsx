@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import { supabase } from "../lib/supabase";
 import { summarize, type Txn, type Security } from "../lib/analytics";
+import RiskPanel from "../components/RiskPanel";
 
 const LIGHT_COLORS = ["#111827", "#4b5563", "#9ca3af", "#d1d5db", "#0f766e", "#64748b", "#cbd5e1"];
 const DARK_COLORS = ["#f3f4f6", "#9ca3af", "#6b7280", "#d1d5db", "#2dd4bf", "#94a3b8", "#4b5563"];
 const inr = (n: number | null | undefined) => n == null ? "—" : "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 const pct = (n: number) => (n * 100).toFixed(1) + "%";
 
-type Tab = "overview" | "holdings" | "transactions";
+type Tab = "overview" | "holdings" | "risk" | "transactions";
 type Theme = "light" | "dark";
 
 const CHART = {
@@ -210,7 +211,7 @@ export default function Home() {
   );
 
   const emailStr: string = session.user.email || "user";
-  const daily = { overview: "Overview", holdings: "Holdings", transactions: "Transactions" } as const;
+  const daily = { overview: "Overview", holdings: "Holdings", risk: "Risk", transactions: "Transactions" } as const;
 
   return (
     <div className="shell">
@@ -218,7 +219,7 @@ export default function Home() {
         <div className="topbar-inner">
           <div className="brand"><div className="mark">M</div><span className="brand-name">Mini Aladdin</span></div>
           <nav className="topnav">
-            {(["overview", "holdings", "transactions"] as Tab[]).map(t => (
+            {(["overview", "holdings", "risk", "transactions"] as Tab[]).map(t => (
               <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>{daily[t]}</button>
             ))}
           </nav>
@@ -333,6 +334,8 @@ export default function Home() {
             <HoldingsTable positions={summary.positions} />
           </div>
         )}
+
+        {tab === "risk" && <RiskPanel portfolioId={portfolioId} dark={isDark} />}
 
         {tab === "transactions" && (
           <>

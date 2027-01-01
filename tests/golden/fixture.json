@@ -1,0 +1,89 @@
+{
+  "positions": [
+    {
+      "ticker": "RELIANCE",
+      "quantity": 100,
+      "price": 2857.1219
+    },
+    {
+      "ticker": "TCS",
+      "quantity": 40,
+      "price": 5063.5861
+    },
+    {
+      "ticker": "BOND",
+      "quantity": 500,
+      "price": 876.8913
+    },
+    {
+      "ticker": "THIN",
+      "quantity": 20,
+      "price": 577.5745
+    }
+  ],
+  "securities": {
+    "RELIANCE": {
+      "sector": "Energy",
+      "asset_type": "stock"
+    },
+    "TCS": {
+      "sector": "IT",
+      "asset_type": "stock"
+    },
+    "BOND": {
+      "sector": "Sovereign",
+      "asset_type": "bond",
+      "mod_duration": 5.0
+    },
+    "THIN": {
+      "sector": "IT",
+      "asset_type": "stock"
+    }
+  },
+  "config": {
+    "lookback_days": 252,
+    "risk_free_rate": 0.065,
+    "trading_days": 252,
+    "min_obs": 60,
+    "min_pair_obs": 30,
+    "max_ffill": 3,
+    "confidence_levels": [
+      0.95,
+      0.99
+    ],
+    "horizons": [
+      1,
+      10
+    ],
+    "benchmark": "NIFTY50",
+    "rate_index": "IN10Y",
+    "default_beta": 1.0
+  },
+  "scenarios": [
+    {
+      "id": "nifty_down_20",
+      "name": "Nifty falls 20%",
+      "type": "market_shock",
+      "params": {
+        "shock_pct": -0.2
+      }
+    },
+    {
+      "id": "march_2020",
+      "name": "Replay March 2020",
+      "type": "historical_replay",
+      "params": {
+        "start": "2020-02-01",
+        "end": "2020-03-31"
+      }
+    },
+    {
+      "id": "rates_up_1",
+      "name": "Interest rates rise 1%",
+      "type": "rate_shock",
+      "params": {
+        "shock_bps": 100
+      }
+    }
+  ]
+}

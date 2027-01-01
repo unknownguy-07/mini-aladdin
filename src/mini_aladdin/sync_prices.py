@@ -99,11 +99,46 @@ def upsert_to_supabase(url: str, key: str, service_key: str | None,
     return int(r.json() or len(rows))
 
 
+def upsert_history_to_supabase(url: str, key: str, service_key: str | None,
+                               prices: dict[str, Decimal], price_date: str, source: str) -> int:
+    """Append today's bar to price_history for risk analytics (best effort).
+
+    The dedicated backfill job fills adjusted history; this keeps the series
+    growing daily. If the Phase 2 schema/RPC isn't applied yet, return 0 with a
+    warning instead of failing the price sync.
+    """
+    import requests
+    rows = [{"ticker": t, "price_date": price_date, "close": str(p), "adj_close": str(p), "source": source}
+            for t, p in prices.items()]
+    if not rows:
+        return 0
+    try:
+        if service_key:
+            r = requests.post(
+                f"{url}/rest/v1/price_history?on_conflict=ticker,price_date",
+                headers={**_headers(service_key), "Prefer": "resolution=merge-duplicates,return=minimal"},
+                json=rows, timeout=30,
+            )
+            r.raise_for_status()
+            return len(rows)
+        r = requests.post(f"{url}/rest/v1/rpc/upsert_price_history", headers=_headers(key),
+                          json={"rows": rows}, timeout=30)
+        if r.status_code == 404:
+            print("[sync] price_history RPC missing — run supabase/schema_phase2.sql", file=sys.stderr)
+            return 0
+        r.raise_for_status()
+        return int(r.json() or len(rows))
+    except Exception as e:
+        print(f"[sync] history append failed (prices still written): {e}", file=sys.stderr)
+        return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Mini Aladdin daily price sync -> Supabase")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--tickers-file", default=None)
     ap.add_argument("--date", default=date.today().isoformat())
+    ap.add_argument("--no-history", action="store_true", help="skip appending to price_history")
     args = ap.parse_args()
 
     load_dotenv()
@@ -125,12 +160,15 @@ def main() -> int:
     prices, missing = fetch_prices(tickers)
     source = "amfi" if all(t.upper().startswith("AMFI:") for t in prices) and prices else "yfinance"
     written = 0
+    history_written = 0
     if not args.dry_run and prices:
         written = upsert_to_supabase(url, key, service_key, prices, args.date, source)
+        if not args.no_history:
+            history_written = upsert_history_to_supabase(url, key, service_key, prices, args.date, source)
 
     print(json.dumps({
         "date": args.date, "tickers": len(tickers), "fetched": len(prices),
-        "written": written, "missing": missing,
+        "written": written, "history_written": history_written, "missing": missing,
         "prices": {t: float(p) for t, p in prices.items()},
     }, indent=2))
     return 0
