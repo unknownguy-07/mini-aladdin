@@ -305,8 +305,8 @@ th .info-right::before { left: auto; right: 7px; transform: none; }
 .risk-two { grid-template-columns: 1.15fr 1fr; }
 
 .var-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-.var-block { border: 1px solid var(--line); border-radius: 8px; padding: 13px 14px 13px 16px; background: var(--surface-2); position: relative; overflow: hidden; }
-.var-block::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+.var-block { border: 1px solid var(--line); border-radius: 8px; padding: 13px 14px 13px 16px; background: var(--surface-2); position: relative; }
+.var-block::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 8px 0 0 8px; }
 .var-block-historical::before { background: var(--red); }
 .var-block-parametric::before { background: var(--amber); }
 .var-label { font-size: 12px; font-weight: 500; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
