@@ -1,0 +1,30 @@
+name: Global markets daily sync
+
+# 01:30 UTC = 07:00 IST — after the US close (~01:30 IST) so the previous
+# US session is already final, and catches late Yahoo corrections.
+# GitHub Actions only (NOT Vercel: the risk API deliberately has no yfinance).
+on:
+  schedule:
+    - cron: "30 1 * * 1-5"    # weekdays, 07:00 IST
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "backfill (10y) or daily (5d)"
+        default: daily
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+
+      - name: Global markets update (last 5 days)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PYTHONPATH: src
+        run: python -m mini_aladdin.global_markets --job "${{ github.event.inputs.job || 'daily' }}"

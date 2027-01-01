@@ -1,0 +1,35 @@
+{
+  "defaults": {
+    "move_flag_pct": 15.0,
+    "missing_days_flag": 5,
+    "fetch_retries": 3,
+    "fetch_period_backfill": "10y",
+    "fetch_period_daily": "5d"
+  },
+  "markets": {
+    "IN":    { "tz": "Asia/Kolkata" },
+    "US":    { "tz": "America/New_York" },
+    "SG":    { "tz": "Asia/Singapore" },
+    "ASIA":  { "tz": "Asia/Tokyo", "per_ticker_tz": { "^HSI": "Asia/Hong_Kong" } },
+    "MACRO": { "tz": "America/New_York" }
+  },
+  "tickers": [
+    { "symbol": "^NSEI",     "market": "IN",    "label": "NIFTY 50",            "close_local": "15:30", "move_flag_pct": 6 },
+    { "symbol": "^BSESN",    "market": "IN",    "label": "SENSEX",              "close_local": "15:30", "move_flag_pct": 6 },
+    { "symbol": "^NSEBANK",  "market": "IN",    "label": "NIFTY Bank",          "close_local": "15:30", "move_flag_pct": 8 },
+    { "symbol": "^INDIAVIX", "market": "IN",    "label": "India VIX",           "close_local": "15:30", "move_flag_pct": 30 },
+    { "symbol": "^GSPC",     "market": "US",    "label": "S&P 500",             "close_local": "16:00", "move_flag_pct": 6 },
+    { "symbol": "^IXIC",     "market": "US",    "label": "Nasdaq Composite",    "close_local": "16:00", "move_flag_pct": 8 },
+    { "symbol": "^DJI",      "market": "US",    "label": "Dow Jones",           "close_local": "16:00", "move_flag_pct": 6 },
+    { "symbol": "^VIX",      "market": "US",    "label": "CBOE VIX",            "close_local": "16:00", "move_flag_pct": 30 },
+    { "symbol": "^STI",      "market": "SG",    "label": "STI (Singapore)",     "close_local": "17:00", "move_flag_pct": 6 },
+    { "symbol": "^N225",     "market": "ASIA",  "label": "Nikkei 225",          "close_local": "15:30", "move_flag_pct": 8 },
+    { "symbol": "^HSI",      "market": "ASIA",  "label": "Hang Seng",           "close_local": "16:00", "move_flag_pct": 8 },
+    { "symbol": "USDINR=X",  "market": "MACRO", "label": "USD/INR",             "close_local": "17:00", "move_flag_pct": 3 },
+    { "symbol": "BZ=F",      "market": "MACRO", "label": "Brent crude",         "close_local": "14:30", "move_flag_pct": 15 },
+    { "symbol": "^TNX",      "market": "MACRO", "label": "US 10Y yield (x10)",  "close_local": "17:00", "move_flag_pct": 15 },
+    { "symbol": "DX-Y.NYB",  "market": "MACRO", "label": "US dollar index",     "close_local": "17:00", "move_flag_pct": 4 },
+    { "symbol": "GIFT-NIFTY", "market": "IN",   "label": "GIFT Nifty",          "close_local": "15:30", "enabled": false,
+      "note": "Not reliably available on yfinance. Placeholder source only - never invent rows; a warning is logged on every run." }
+  ]
+}
