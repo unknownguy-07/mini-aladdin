@@ -173,28 +173,28 @@ export default function Home() {
         </div>
 
         {msg && <div className={`alert alert-${msg.kind}`}><span>{msg.text}</span><button className="btn-link-muted" onClick={() => setMsg(null)}>Dismiss</button></div>}
-        {summary.stale_prices.length > 0 && <div className="alert alert-warn"><span>No current price for: {summary.stale_prices.join(", ")}. These positions are excluded from total value.</span></div>}
+        {summary.stale_prices.length > 0 && <div className="alert alert-warn"><span>No current price for: {summary.stale_prices.join(", ")}. These positions are excluded from total value.<Info side="left" text="A stale price means there is no price stored for this ticker yet. The holding still exists, but it cannot be valued until a price is added or the daily sync runs." /></span></div>}
 
         {tab === "overview" && (
           <>
             <div className="stats">
               <div className="card stat">
-                <div className="stat-label">Total value</div>
+                <div className="stat-label">Total value<Info side="left" text="Current market value of everything you hold: quantity × latest stored price, in INR. Positions with no price are excluded and flagged." /></div>
                 <div className="stat-value">{inr(summary.total_value)}</div>
-                <div className="stat-foot">Invested {inr(summary.total_cost)}</div>
+                <div className="stat-foot">Invested {inr(summary.total_cost)}<Info side="left" text="Total cost of your current holdings: purchase price × quantity plus fees paid, less the cost of anything sold." /></div>
               </div>
               <div className="card stat">
-                <div className="stat-label">Total P&amp;L</div>
+                <div className="stat-label">Total P&amp;L<Info text="Total profit or loss = unrealized P&L (open positions) + realized P&L (closed/sold), after fees." /></div>
                 <div className={`stat-value ${summary.total_pnl >= 0 ? "pos" : "neg"}`}>{inr(summary.total_pnl)}</div>
-                <div className="stat-foot">Realized {inr(summary.realized_pnl)}</div>
+                <div className="stat-foot">Realized {inr(summary.realized_pnl)}<Info text="Profit or loss locked in from sells: sale proceeds minus fees minus the average cost of the units sold." /></div>
               </div>
               <div className="card stat">
-                <div className="stat-label">Unrealized P&amp;L</div>
+                <div className="stat-label">Unrealized P&amp;L<Info text="Paper gain or loss on holdings you still own: current market value minus your cost basis." /></div>
                 <div className={`stat-value ${summary.unrealized_pnl >= 0 ? "pos" : "neg"}`}>{inr(summary.unrealized_pnl)}</div>
-                <div className="stat-foot">{summary.total_cost > 0 ? pct(summary.unrealized_pnl / summary.total_cost) : "—"} on cost</div>
+                <div className="stat-foot">{summary.total_cost > 0 ? pct(summary.unrealized_pnl / summary.total_cost) : "—"} on cost<Info text="Unrealized P&L as a percentage of the total cost invested in current holdings." /></div>
               </div>
               <div className="card stat">
-                <div className="stat-label">XIRR</div>
+                <div className="stat-label">XIRR<Info side="right" text="Extended Internal Rate of Return. Annualized return that accounts for the exact timing and size of every cash flow (buys, sells, dividends). Money-weighted, so deposits and withdrawals affect it fairly." /></div>
                 <div className={`stat-value ${(summary.xirr ?? 0) >= 0 ? "pos" : "neg"}`}>{summary.xirr == null ? "—" : pct(summary.xirr)}</div>
                 <div className="stat-foot">Money-weighted, annualized</div>
               </div>
@@ -202,7 +202,7 @@ export default function Home() {
 
             <div className="two">
               <div className="card">
-                <div className="card-title"><h3>Allocation by sector</h3><span>{sectorData.length} sector{sectorData.length === 1 ? "" : "s"}</span></div>
+                <div className="card-title"><h3>Allocation by sector<Info text="Each slice is the share of your portfolio's current market value sitting in that sector, using the sector tag on each security." /></h3><span>{sectorData.length} sector{sectorData.length === 1 ? "" : "s"}</span></div>
                 {sectorData.length === 0 ? <div className="empty">No holdings yet.</div> : (
                   <>
                     <div style={{ height: 228 }}>
@@ -220,7 +220,7 @@ export default function Home() {
                     </div>
                     {Object.keys(summary.allocation.by_asset_class).length > 0 && (
                       <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
-                        <div className="stat-label" style={{ marginBottom: 6 }}>By asset class</div>
+                        <div className="stat-label" style={{ marginBottom: 6 }}>By asset class<Info text="Share of portfolio value by instrument type — stock, ETF, mutual fund, bond or cash. Useful for checking diversification across asset classes rather than sectors." /></div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px", fontSize: 12, color: "var(--text-2)", fontVariantNumeric: "tabular-nums" }}>
                           {Object.entries(summary.allocation.by_asset_class).map(([k, v]) => (
                             <span key={k}><span style={{ color: "var(--muted-2)" }}>{k}</span> {pct(v)}</span>
@@ -233,7 +233,7 @@ export default function Home() {
               </div>
 
               <div className="card">
-                <div className="card-title"><h3>Position values</h3><span>INR</span></div>
+                <div className="card-title"><h3>Position values<Info text="Current market value of each individual holding: quantity × latest stored price, in INR." /></h3><span>INR</span></div>
                 {barData.length === 0 ? <div className="empty">Add a transaction to see positions.</div> : (
                   <div style={{ height: 262 }}>
                     <ResponsiveContainer width="100%" height="100%">
@@ -271,16 +271,16 @@ export default function Home() {
                 <div className="card-title"><h3>Add transaction</h3><span>Manual entry</span></div>
                 <form onSubmit={addTxn} className="form-grid">
                   <div className="field"><label>Date</label><input className="input" type="date" value={form.trade_date} onChange={e => setForm({ ...form, trade_date: e.target.value })} /></div>
-                  <div className="field"><label>Ticker</label><input className="input" placeholder="RELIANCE" required value={form.ticker} onChange={e => setForm({ ...form, ticker: e.target.value })} /></div>
-                  <div className="field"><label>Type</label>
+                  <div className="field"><label>Ticker<Info side="left" text="The exchange symbol of the security, e.g. RELIANCE, TCS, HDFCBANK, INFY, NIFTYBEES. It must match the ticker in the securities table for prices and sector data to apply." /></label><input className="input" placeholder="RELIANCE" required value={form.ticker} onChange={e => setForm({ ...form, ticker: e.target.value })} /></div>
+                  <div className="field"><label>Type<Info text="BUY / SELL: purchase or sell a security (enter quantity and price). DIVIDEND / WITHDRAWAL: cash received (enter amount). DEPOSIT / FEE: cash added or paid (enter amount)." /></label>
                     <select className="input" value={form.txn_type} onChange={e => setForm({ ...form, txn_type: e.target.value })}>
                       {["BUY", "SELL", "DIVIDEND", "DEPOSIT", "WITHDRAWAL", "FEE"].map(t => <option key={t}>{t}</option>)}
                     </select>
                   </div>
-                  <div className="field"><label>Quantity</label><input className="input" placeholder="10" type="number" step="any" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} /></div>
-                  <div className="field"><label>Price</label><input className="input" placeholder="2500" type="number" step="any" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} /></div>
-                  <div className="field"><label>Fees</label><input className="input" placeholder="0" type="number" step="any" value={form.fees} onChange={e => setForm({ ...form, fees: e.target.value })} /></div>
-                  <div className="field span2"><label>Amount (cash events only)</label><input className="input" placeholder="Optional" type="number" step="any" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
+                  <div className="field"><label>Quantity<Info side="left" text="Number of units, shares or ETF units bought or sold. Ignored for cash events like dividends and fees." /></label><input className="input" placeholder="10" type="number" step="any" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} /></div>
+                  <div className="field"><label>Price<Info text="Price per unit at the time of the trade, in INR. For a BUY, this is what you paid; for a SELL, what you received." /></label><input className="input" placeholder="2500" type="number" step="any" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} /></div>
+                  <div className="field"><label>Fees<Info side="left" text="Brokerage, taxes and other charges on this transaction. Fees reduce your returns and are added to buy cost or deducted from sale proceeds." /></label><input className="input" placeholder="0" type="number" step="any" value={form.fees} onChange={e => setForm({ ...form, fees: e.target.value })} /></div>
+                  <div className="field span2"><label>Amount (cash events only)<Info text="For DIVIDEND, DEPOSIT, WITHDRAWAL or FEE: the total cash amount in INR. Leave blank for BUY and SELL, where cash is calculated from quantity × price." /></label><input className="input" placeholder="Optional" type="number" step="any" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
                   <button className="btn span2" type="submit">Add transaction</button>
                 </form>
               </div>
@@ -296,7 +296,7 @@ export default function Home() {
                   </label>
                 </div>
                 <div style={{ marginTop: 14 }}>
-                  <div className="stat-label" style={{ marginBottom: 6 }}>Columns</div>
+                  <div className="stat-label" style={{ marginBottom: 6 }}>Columns<Info text="CSV must include date, ticker and type. quantity, price, fees and amount are optional. Accepted types: BUY, SELL, DIVIDEND, DEPOSIT, WITHDRAWAL, FEE. Dates must be YYYY-MM-DD." /></div>
                   <code className="code-line">date, ticker, type, quantity, price, fees, amount</code>
                   <p style={{ color: "var(--muted)", fontSize: 12.5, lineHeight: 1.6, marginTop: 10, marginBottom: 0 }}>
                     Header names are flexible (e.g. symbol, qty, trade_date). Invalid rows are skipped and reported — a bad line never breaks the import.
@@ -310,7 +310,7 @@ export default function Home() {
               {txns.length === 0 ? <div className="empty">No transactions yet.</div> : (
                 <div className="table-wrap">
                   <table>
-                    <thead><tr><th>Date</th><th>Ticker</th><th>Type</th><th className="right">Qty</th><th className="right">Price</th><th className="right">Fees</th><th className="right">Amount</th><th>Source</th></tr></thead>
+                    <thead><tr><th>Date<Info side="left" text="Trade date: the day the transaction took effect, used for ordering and for XIRR cash-flow timing." /></th><th>Ticker</th><th>Type</th><th className="right">Qty</th><th className="right">Price</th><th className="right">Fees</th><th className="right">Amount<Info text="Cash amount for dividends, deposits, withdrawals and fees. Blank for buys and sells." /></th><th>Source<Info side="right" text="Where the record came from: manual entry, CSV import, or a connected broker sync." /></th></tr></thead>
                     <tbody>
                       {[...txns].reverse().map((t, i) => (
                         <tr key={(t.id as string) || i}>
@@ -336,12 +336,26 @@ export default function Home() {
   );
 }
 
+function Info({ text, side }: { text: string; side?: "left" | "right" }) {
+  return (
+    <span className={"info" + (side === "left" ? " info-left" : side === "right" ? " info-right" : "")} tabIndex={0} role="note" aria-label={text} data-tip={text}>i</span>
+  );
+}
+
 function HoldingsTable({ positions }: { positions: any[] }) {
   if (positions.length === 0) return <div className="empty">No holdings yet. Add a transaction or import a CSV.</div>;
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr><th>Asset</th><th>Sector</th><th className="right">Qty</th><th className="right">Avg cost</th><th className="right">Price</th><th className="right">Value</th><th className="right">Unrealized P&amp;L</th></tr></thead>
+        <thead><tr>
+          <th>Asset<Info side="left" text="The security you hold (ticker) and its instrument type, e.g. stock, ETF or mutual fund." /></th>
+          <th>Sector<Info text="Business sector the security belongs to (e.g. Energy, IT, Financials). Used for allocation charts." /></th>
+          <th className="right">Qty<Info text="Units currently held. Buys add units; sells remove them." /></th>
+          <th className="right">Avg cost<Info text="Average price paid per unit still held, including fees and adjusted for any shares already sold." /></th>
+          <th className="right">Price<Info text="Latest stored market price per unit. Used to value the position." /></th>
+          <th className="right">Value<Info text="Current market value of this position: quantity × latest price." /></th>
+          <th className="right">Unrealized P&amp;L<Info side="right" text="Paper gain or loss on this holding: current value minus its cost basis. Not realized until you sell." /></th>
+        </tr></thead>
         <tbody>
           {positions.map((p: any) => (
             <tr key={p.ticker}>

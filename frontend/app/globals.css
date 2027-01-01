@@ -164,6 +164,48 @@ table tbody tr:hover { background: #fafafa; }
 .dropzone:hover { border-color: #9ca3af; }
 .code-line { display: block; background: #f9fafb; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12px; color: var(--text-2); overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
+/* ---------- Term info tooltips ---------- */
+.info {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; margin-left: 5px; border-radius: 50%;
+  border: 1px solid var(--line-strong); color: var(--muted); background: var(--surface);
+  font-size: 9.5px; font-weight: 700; font-style: normal; line-height: 1; cursor: help;
+  vertical-align: middle; text-transform: none; letter-spacing: 0; flex: none;
+}
+.info:hover, .info:focus { border-color: #6b7280; color: var(--text); outline: none; }
+.info::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%) translateY(2px); background: #111827; color: #fff;
+  padding: 8px 10px; border-radius: 6px; font-size: 12px; font-weight: 400; line-height: 1.45;
+  width: max-content; max-width: 260px; white-space: normal; text-align: left;
+  opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease;
+  z-index: 60; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); letter-spacing: 0; text-transform: none;
+}
+.info::before {
+  content: ""; position: absolute; bottom: calc(100% + 3px); left: 50%;
+  transform: translateX(-50%); border: 5px solid transparent; border-top-color: #111827;
+  opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: 61;
+}
+.info:hover::after, .info:focus::after { opacity: 1; transform: translateX(-50%) translateY(0); }
+.info:hover::before, .info:focus::before { opacity: 1; }
+.info-left::after { left: 0; transform: translateX(0) translateY(2px); }
+.info-left:hover::after, .info-left:focus::after { transform: translateX(0) translateY(0); }
+.info-left::before { left: 7px; transform: none; }
+.info-right::after { left: auto; right: 0; transform: translateX(0) translateY(2px); }
+.info-right:hover::after, .info-right:focus::after { transform: translateX(0) translateY(0); }
+.info-right::before { left: auto; right: 7px; transform: none; }
+
+/* Table headers: open downward so tooltips aren't clipped by the scroll wrapper */
+th .info::after { bottom: auto; top: calc(100% + 8px); transform: translateX(-50%) translateY(-2px); }
+th .info:hover::after, th .info:focus::after { transform: translateX(-50%) translateY(0); }
+th .info::before { bottom: auto; top: calc(100% + 3px); border-top-color: transparent; border-bottom-color: #111827; }
+th .info-left::after { left: 0; transform: translateX(0) translateY(-2px); }
+th .info-left:hover::after, th .info-left:focus::after { transform: translateX(0) translateY(0); }
+th .info-left::before { left: 7px; transform: none; }
+th .info-right::after { left: auto; right: 0; transform: translateX(0) translateY(-2px); }
+th .info-right:hover::after, th .info-right:focus::after { transform: translateX(0) translateY(0); }
+th .info-right::before { left: auto; right: 7px; transform: none; }
+
 @media (max-width: 960px) {
   .stats { grid-template-columns: repeat(2, 1fr); }
   .two, .two-even { grid-template-columns: 1fr; }
