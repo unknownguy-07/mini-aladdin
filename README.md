@@ -1,5 +1,7 @@
 # Mini Aladdin
 
+**Live demo:** https://mini-aladdin-amber.vercel.app
+
 Open-source, from-scratch Aladdin: event-sourced IBOR + factor risk engine.
 
 **The one idea:** one append-only, hash-chained event log is the single source of truth.
