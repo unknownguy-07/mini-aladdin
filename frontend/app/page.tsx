@@ -60,6 +60,9 @@ function ThemeToggle({ theme, onToggle, className }: { theme: Theme | null; onTo
   );
 }
 
+const DEMO_EMAIL = "demo@mini-aladdin.dev";
+const DEMO_PASSWORD = "demo2027";
+
 export default function Home() {
   const [session, setSession] = useState<any>(null);
   const [ready, setReady] = useState(false);
@@ -144,6 +147,14 @@ export default function Home() {
     } finally { setAuthBusy(false); }
   }
 
+  async function signInDemo() {
+    setAuthMsg(null); setAuthBusy(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: DEMO_EMAIL, password: DEMO_PASSWORD });
+      if (error) { setAuthMsg("Demo sign-in failed: " + error.message); setAuthOk(false); }
+    } finally { setAuthBusy(false); }
+  }
+
   async function addTxn(e: React.FormEvent) {
     e.preventDefault(); if (!portfolioId) return;
     const isCA = form.txn_type === "SPLIT" || form.txn_type === "BONUS";
@@ -206,6 +217,10 @@ export default function Home() {
           <div className="field"><label>Password</label><input className="input" placeholder="At least 6 characters" type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} /></div>
           <button className="btn" type="submit" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in" : "Create account"}</button>
         </form>
+        <div className="auth-divider"><span>or</span></div>
+        <button className="btn btn-demo" onClick={signInDemo} disabled={authBusy} style={{ width: "100%" }}>
+          {authBusy ? "Please wait…" : "Try the demo portfolio"}
+        </button>
         {authMsg && <div className={`alert ${authOk ? "alert-ok" : "alert-err"}`} style={{ marginTop: 14, marginBottom: 0 }}>{authMsg}</div>}
         <div className="auth-footer">
           {authMode === "signin" ? "Don't have an account? " : "Already have an account? "}
@@ -220,6 +235,7 @@ export default function Home() {
   );
 
   const emailStr: string = session.user.email || "user";
+  const isDemo = session.user.email === DEMO_EMAIL;
   const daily = { overview: "Overview", holdings: "Holdings", risk: "Risk", transactions: "Transactions" } as const;
 
   return (
@@ -239,6 +255,13 @@ export default function Home() {
           </div>
         </div>
       </header>
+
+      {isDemo && (
+        <div className="demo-banner">
+          You are viewing the <strong>demo portfolio</strong> — sample holdings, including a
+          1:2 split and a 1:1 bonus. Everything is writable; create your own account to keep your data.
+        </div>
+      )}
 
       <main className="main">
         <div className="page-head">
