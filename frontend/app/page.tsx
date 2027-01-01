@@ -126,7 +126,11 @@ export default function Home() {
     if (te) setMsg({ kind: "err", text: te.message });
     setTxns((t as Txn[]) || []);
     const pm: Record<string, number> = {};
-    (p || []).forEach((r: any) => { pm[r.ticker] = Number(r.close); });
+    (p || []).forEach((r: any) => {
+      const c = Number(r.close);
+      // Ignore non-finite closes (a stray NaN row must not overwrite a good price).
+      if (Number.isFinite(c) && c > 0) pm[r.ticker] = c;
+    });
     setPrices(pm);
     const sm: Record<string, Security> = {};
     (s || []).forEach((r: any) => { sm[r.ticker] = r; });

@@ -133,6 +133,16 @@ def upsert_history_to_supabase(url: str, key: str, service_key: str | None,
         return 0
 
 
+def clean_prices(prices: dict[str, Decimal]) -> tuple[dict[str, Decimal], list[str]]:
+    """Drop non-finite or non-positive closes (holiday bars yield NaN).
+
+    Postgres numeric accepts NaN silently, so an unfiltered NaN would poison
+    every 'latest price' read until the next good sync overwrote it.
+    """
+    bad = sorted(t for t, p in prices.items() if not p.is_finite() or p <= 0)
+    return {t: p for t, p in prices.items() if t not in bad}, bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Mini Aladdin daily price sync -> Supabase")
     ap.add_argument("--dry-run", action="store_true")
@@ -158,6 +168,8 @@ def main() -> int:
         tickers = [t.strip() for t in (ROOT / "tickers.txt").read_text().splitlines() if t.strip()]
 
     prices, missing = fetch_prices(tickers)
+    prices, dropped = clean_prices(prices)
+    missing += dropped
     source = "amfi" if all(t.upper().startswith("AMFI:") for t in prices) and prices else "yfinance"
     written = 0
     history_written = 0

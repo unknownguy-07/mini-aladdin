@@ -10,7 +10,7 @@ Run daily via cron / Windows Task Scheduler / GitHub Actions:
     python -m mini_aladdin.prices --tickers-file tickers.txt
 """
 from __future__ import annotations
-import argparse, csv, io, json, time
+import argparse, csv, io, json, math, time
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -42,7 +42,12 @@ def fetch_yfinance_prices(tickers: list[str], period: str = "5d") -> dict[str, D
             close = hist["Close"].dropna()
             if close.empty:
                 continue
-            out[raw] = Decimal(str(round(float(close.iloc[-1]), 4)))
+            val = float(close.iloc[-1])
+            # Holidays/weekends can yield placeholder bars with NaN or zero
+            # closes; treat them as "no price" rather than storing NaN.
+            if not math.isfinite(val) or val <= 0:
+                continue
+            out[raw] = Decimal(str(round(val, 4)))
         except Exception:
             continue
         time.sleep(0.4)  # be polite to the free API
