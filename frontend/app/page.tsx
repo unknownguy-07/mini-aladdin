@@ -218,6 +218,16 @@ export default function Home() {
                     <div className="legend">
                       {sectorData.map((s, i) => <span key={s.name}><i style={{ background: COLORS[i % COLORS.length] }} />{s.name} · {pct(s.value)}</span>)}
                     </div>
+                    {Object.keys(summary.allocation.by_asset_class).length > 0 && (
+                      <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+                        <div className="stat-label" style={{ marginBottom: 6 }}>By asset class</div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px", fontSize: 12, color: "var(--text-2)", fontVariantNumeric: "tabular-nums" }}>
+                          {Object.entries(summary.allocation.by_asset_class).map(([k, v]) => (
+                            <span key={k}><span style={{ color: "var(--muted-2)" }}>{k}</span> {pct(v)}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
