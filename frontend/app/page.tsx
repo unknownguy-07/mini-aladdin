@@ -4,12 +4,12 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis
 import { supabase } from "../lib/supabase";
 import { summarize, type Txn, type Security } from "../lib/analytics";
 
-const COLORS = ["#f5c451", "#60a5fa", "#34d399", "#c084fc", "#fb7185", "#22d3ee", "#fb923c"];
+const COLORS = ["#111827", "#4b5563", "#9ca3af", "#d1d5db", "#0f766e", "#64748b", "#cbd5e1"];
 const inr = (n: number | null | undefined) => n == null ? "—" : "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 const pct = (n: number) => (n * 100).toFixed(1) + "%";
-const initials = (t: string) => t.slice(0, 2).toUpperCase();
 
 type Tab = "overview" | "holdings" | "transactions";
+const TIP = { background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: 6, color: "#111827", fontSize: 12, boxShadow: "0 4px 12px rgba(0,0,0,.06)" };
 
 export default function Home() {
   const [session, setSession] = useState<any>(null);
@@ -17,6 +17,7 @@ export default function Home() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [authMsg, setAuthMsg] = useState<string | null>(null);
+  const [authOk, setAuthOk] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [portfolioId, setPortfolioId] = useState<string | null>(null);
   const [txns, setTxns] = useState<Txn[]>([]);
@@ -65,11 +66,11 @@ export default function Home() {
     try {
       if (authMode === "signup") {
         const { error } = await supabase.auth.signUp({ email, password });
-        if (error) setAuthMsg(error.message);
-        else setAuthMsg("Account created. Check your email to confirm, or sign in if confirmation is disabled.");
+        if (error) { setAuthMsg(error.message); setAuthOk(false); }
+        else { setAuthMsg("Account created. Check your email to confirm, or sign in if confirmation is disabled."); setAuthOk(true); }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) setAuthMsg(error.message);
+        if (error) { setAuthMsg(error.message); setAuthOk(false); }
       }
     } finally { setAuthBusy(false); }
   }
@@ -105,7 +106,7 @@ export default function Home() {
         amount: get(["amount"]) ? Number(get(["amount"])) : null, currency: get(["currency"]) || "INR", source: "csv" });
     }
     if (rows.length) { const { error } = await supabase.from("transactions").insert(rows); if (error) setMsg({ kind: "err", text: error.message }); }
-    setMsg(bad.length ? { kind: "warn", text: `Imported ${rows.length} rows. Quarantined: ${bad.join(", ")}` } : { kind: "ok", text: `Imported ${rows.length} rows.` });
+    setMsg(bad.length ? { kind: "warn", text: `Imported ${rows.length} rows. Skipped invalid rows: ${bad.join(", ")}` } : { kind: "ok", text: `Imported ${rows.length} rows.` });
     loadAll();
   }
 
@@ -113,141 +114,109 @@ export default function Home() {
   const sectorData = Object.entries(summary.allocation.by_sector).map(([name, w]) => ({ name, value: w }));
   const barData = summary.positions.map(p => ({ name: p.ticker, value: p.value ?? 0 }));
 
-  if (!ready) return <div style={{ display: "grid", placeItems: "center", minHeight: "100vh", color: "var(--muted)" }}>Loading…</div>;
+  if (!ready) return <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "var(--muted)" }}>Loading…</div>;
 
-  /* ---------------- Auth screen ---------------- */
+  /* ---------------- Auth ---------------- */
   if (!session) return (
-    <div className="auth-shell">
-      <aside className="auth-brand">
-        <div className="brand">
-          <div className="brand-mark">A</div>
-          <div><div className="brand-name">Mini Aladdin</div><div className="brand-tag">Portfolio intelligence</div></div>
+    <div className="auth-page">
+      <div className="auth-brand"><div className="mark">M</div><span>Mini Aladdin</span></div>
+      <div className="auth-card">
+        <h2>{authMode === "signin" ? "Sign in" : "Create account"}</h2>
+        <p className="lead">{authMode === "signin" ? "Access your portfolio." : "Start tracking your portfolio."}</p>
+        <form onSubmit={handleAuth} style={{ display: "grid", gap: 14 }}>
+          <div className="field"><label>Email</label><input className="input" placeholder="you@example.com" type="email" required value={email} onChange={e => setEmail(e.target.value)} /></div>
+          <div className="field"><label>Password</label><input className="input" placeholder="At least 6 characters" type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} /></div>
+          <button className="btn" type="submit" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in" : "Create account"}</button>
+        </form>
+        {authMsg && <div className={`alert ${authOk ? "alert-ok" : "alert-err"}`} style={{ marginTop: 14, marginBottom: 0 }}>{authMsg}</div>}
+        <div className="auth-footer">
+          {authMode === "signin" ? "Don't have an account? " : "Already have an account? "}
+          <button className="btn-link" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMsg(null); }}>
+            {authMode === "signin" ? "Create one" : "Sign in"}
+          </button>
         </div>
-        <div>
-          <h1 className="auth-headline">Know what you own.<br /><span>Know what drives it.</span></h1>
-          <p className="auth-sub">An open-source investment book of record with a factor-aware risk engine — event-sourced, auditable, and yours.</p>
-          <div className="auth-features">
-            <div className="auth-feature"><div className="auth-dot">◆</div><div><b>Single source of truth</b><small>Immutable transaction ledger with replayable projections.</small></div></div>
-            <div className="auth-feature"><div className="auth-dot">◈</div><div><b>Portfolio analytics</b><small>Value, P&amp;L, allocation, XIRR — computed from your own data.</small></div></div>
-            <div className="auth-feature"><div className="auth-dot">◇</div><div><b>Factor risk engine</b><small>Beta, sector, currency exposure and scenario stress tests.</small></div></div>
-          </div>
-        </div>
-        <div style={{ color: "var(--muted-2)", fontSize: 12 }}>Open source · Self-hosted · MIT licence</div>
-      </aside>
-      <main className="auth-panel">
-        <div className="auth-card">
-          <h2>{authMode === "signin" ? "Welcome back" : "Create your account"}</h2>
-          <p className="lead">{authMode === "signin" ? "Sign in to open your portfolio." : "Takes a few seconds. Your data stays yours."}</p>
-          <form onSubmit={handleAuth} style={{ display: "grid", gap: 14 }}>
-            <div className="field"><label>Email</label><input className="input" placeholder="you@example.com" type="email" required value={email} onChange={e => setEmail(e.target.value)} /></div>
-            <div className="field"><label>Password</label><input className="input" placeholder="Minimum 6 characters" type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} /></div>
-            <button className="btn" type="submit" disabled={authBusy} style={{ marginTop: 4 }}>{authBusy ? "Please wait…" : authMode === "signin" ? "Sign in" : "Create account"}</button>
-          </form>
-          {authMsg && <div className={`alert ${authMode === "signup" && authMsg.startsWith("Account created") ? "alert-ok" : "alert-err"} auth-msg`}>{authMsg}</div>}
-          <p style={{ color: "var(--muted)", fontSize: 13, marginTop: 22, textAlign: "center" }}>
-            {authMode === "signin" ? "New here? " : "Already have an account? "}
-            <button className="btn-link" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMsg(null); }}>
-              {authMode === "signin" ? "Create an account" : "Sign in"}
-            </button>
-          </p>
-        </div>
-      </main>
+      </div>
+      <div className="auth-note"><span>Open source</span><span>Event-sourced ledger</span><span>Self-hosted</span></div>
     </div>
   );
 
-  /* ---------------- App shell ---------------- */
   const emailStr: string = session.user.email || "user";
-  const pnlClass = summary.total_pnl >= 0 ? "pos" : "neg";
+  const daily = { trade: "Overview", holdings: "Holdings", transactions: "Transactions" } as const;
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">A</div>
-          <div><div className="brand-name">Mini Aladdin</div><div className="brand-tag">Portfolio OS</div></div>
-        </div>
-        <div>
-          <div className="nav-label">Workspace</div>
-          <nav className="nav">
-            <button className={tab === "overview" ? "active" : ""} onClick={() => setTab("overview")}><span className="ico">◧</span> Overview</button>
-            <button className={tab === "holdings" ? "active" : ""} onClick={() => setTab("holdings")}><span className="ico">◈</span> Holdings</button>
-            <button className={tab === "transactions" ? "active" : ""} onClick={() => setTab("transactions")}><span className="ico">⇄</span> Transactions</button>
+    <div className="shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand"><div className="mark">M</div><span className="brand-name">Mini Aladdin</span></div>
+          <nav className="topnav">
+            {(["overview", "holdings", "transactions"] as Tab[]).map(t => (
+              <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>{daily[t]}</button>
+            ))}
           </nav>
-        </div>
-        <div className="sidebar-foot">
-          <div className="nav-label">Account</div>
-          <div className="user-card">
-            <div className="avatar">{emailStr.slice(0, 2).toUpperCase()}</div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="user-email">{emailStr}</div>
-              <div className="user-role">Personal portfolio</div>
-            </div>
-            <button className="signout" title="Sign out" onClick={() => supabase.auth.signOut()}>⏻</button>
+          <div className="account">
+            <span className="account-email">{emailStr}</span>
+            <button className="btn-link-muted" onClick={() => supabase.auth.signOut()}>Sign out</button>
           </div>
         </div>
-      </aside>
+      </header>
 
       <main className="main">
-        <div className="topbar">
+        <div className="page-head">
           <div>
-            <h1 className="page-title">{tab === "overview" ? "Portfolio overview" : tab === "holdings" ? "Holdings" : "Transactions"}</h1>
-            <p className="page-sub">As of {summary.as_of} · {summary.positions.length} position{summary.positions.length === 1 ? "" : "s"} · base currency INR</p>
+            <h1 className="page-title">{daily[tab]}</h1>
+            <p className="page-sub">As of {summary.as_of} · {summary.positions.length} position{summary.positions.length === 1 ? "" : "s"} · INR</p>
           </div>
-          <div className="top-actions">
-            <button className="btn-ghost" onClick={() => loadAll()}>↻ Refresh</button>
-            <button className="btn" onClick={() => setTab("transactions")}>+ Add transaction</button>
+          <div className="page-actions">
+            <button className="btn-ghost" onClick={() => loadAll()}>Refresh</button>
+            <button className="btn" onClick={() => setTab("transactions")}>Add transaction</button>
           </div>
         </div>
 
-        {msg && <div className={`alert ${msg.kind === "ok" ? "alert-ok" : msg.kind === "warn" ? "alert-warn" : "alert-err"}`}>{msg.text}<button className="btn-link" style={{ float: "right" }} onClick={() => setMsg(null)}>Dismiss</button></div>}
-        {summary.stale_prices.length > 0 && <div className="alert alert-warn">Stale prices (excluded from value): {summary.stale_prices.join(", ")}. Add prices or run the daily sync.</div>}
+        {msg && <div className={`alert alert-${msg.kind}`}><span>{msg.text}</span><button className="btn-link-muted" onClick={() => setMsg(null)}>Dismiss</button></div>}
+        {summary.stale_prices.length > 0 && <div className="alert alert-warn"><span>No current price for: {summary.stale_prices.join(", ")}. These positions are excluded from total value.</span></div>}
 
         {tab === "overview" && (
           <>
             <div className="stats">
               <div className="card stat">
-                <div className="glow" style={{ background: "#f5c451" }} />
                 <div className="stat-label">Total value</div>
                 <div className="stat-value">{inr(summary.total_value)}</div>
                 <div className="stat-foot">Invested {inr(summary.total_cost)}</div>
               </div>
               <div className="card stat">
-                <div className="glow" style={{ background: summary.total_pnl >= 0 ? "#34d399" : "#fb7185" }} />
                 <div className="stat-label">Total P&amp;L</div>
-                <div className={`stat-value ${pnlClass}`}>{summary.total_pnl >= 0 ? "+" : ""}{inr(summary.total_pnl)}</div>
+                <div className={`stat-value ${summary.total_pnl >= 0 ? "pos" : "neg"}`}>{inr(summary.total_pnl)}</div>
                 <div className="stat-foot">Realized {inr(summary.realized_pnl)}</div>
               </div>
               <div className="card stat">
-                <div className="glow" style={{ background: "#60a5fa" }} />
                 <div className="stat-label">Unrealized P&amp;L</div>
-                <div className={`stat-value ${summary.unrealized_pnl >= 0 ? "pos" : "neg"}`}>{summary.unrealized_pnl >= 0 ? "+" : ""}{inr(summary.unrealized_pnl)}</div>
+                <div className={`stat-value ${summary.unrealized_pnl >= 0 ? "pos" : "neg"}`}>{inr(summary.unrealized_pnl)}</div>
                 <div className="stat-foot">{summary.total_cost > 0 ? pct(summary.unrealized_pnl / summary.total_cost) : "—"} on cost</div>
               </div>
               <div className="card stat">
-                <div className="glow" style={{ background: "#c084fc" }} />
                 <div className="stat-label">XIRR</div>
                 <div className={`stat-value ${(summary.xirr ?? 0) >= 0 ? "pos" : "neg"}`}>{summary.xirr == null ? "—" : pct(summary.xirr)}</div>
-                <div className="stat-foot">Money-weighted annualized</div>
+                <div className="stat-foot">Money-weighted, annualized</div>
               </div>
             </div>
 
             <div className="two">
               <div className="card">
                 <div className="card-title"><h3>Allocation by sector</h3><span>{sectorData.length} sector{sectorData.length === 1 ? "" : "s"}</span></div>
-                {sectorData.length === 0 ? <div className="empty"><div className="empty-icon">◔</div>No holdings to show yet.</div> : (
+                {sectorData.length === 0 ? <div className="empty">No holdings yet.</div> : (
                   <>
-                    <div style={{ height: 240 }}>
+                    <div style={{ height: 228 }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
-                          <Pie data={sectorData} dataKey="value" nameKey="name" innerRadius={62} outerRadius={96} paddingAngle={3} stroke="none">
+                          <Pie data={sectorData} dataKey="value" nameKey="name" innerRadius={58} outerRadius={88} paddingAngle={2} stroke="#ffffff" strokeWidth={2}>
                             {sectorData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                           </Pie>
-                          <Tooltip formatter={(v: number) => pct(v)} contentStyle={{ background: "#0f172a", border: "1px solid rgba(148,163,184,.24)", borderRadius: 10, color: "#f1f5f9", fontSize: 12 }} />
+                          <Tooltip formatter={(v: number) => pct(v)} contentStyle={TIP} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
                     <div className="legend">
-                      {sectorData.map((s, i) => <span key={s.name}><b style={{ color: COLORS[i % COLORS.length] }}>●</b> {s.name} · {pct(s.value)}</span>)}
+                      {sectorData.map((s, i) => <span key={s.name}><i style={{ background: COLORS[i % COLORS.length] }} />{s.name} · {pct(s.value)}</span>)}
                     </div>
                   </>
                 )}
@@ -255,15 +224,15 @@ export default function Home() {
 
               <div className="card">
                 <div className="card-title"><h3>Position values</h3><span>INR</span></div>
-                {barData.length === 0 ? <div className="empty"><div className="empty-icon">▥</div>Add transactions to see positions.</div> : (
-                  <div style={{ height: 270 }}>
+                {barData.length === 0 ? <div className="empty">Add a transaction to see positions.</div> : (
+                  <div style={{ height: 262 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={barData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,.10)" vertical={false} />
-                        <XAxis dataKey="name" tick={{ fill: "#8b9bb4", fontSize: 11 }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fill: "#8b9bb4", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => "₹" + Math.round(v / 1000) + "k"} />
-                        <Tooltip formatter={(v: number) => inr(v)} cursor={{ fill: "rgba(148,163,184,.06)" }} contentStyle={{ background: "#0f172a", border: "1px solid rgba(148,163,184,.24)", borderRadius: 10, color: "#f1f5f9", fontSize: 12 }} />
-                        <Bar dataKey="value" fill="#f5c451" radius={[6, 6, 0, 0]} maxBarSize={48} />
+                      <BarChart data={barData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="0" stroke="#eef0f3" vertical={false} />
+                        <XAxis dataKey="name" tick={{ fill: "#6b7280", fontSize: 11 }} axisLine={{ stroke: "#e5e7eb" }} tickLine={false} />
+                        <YAxis tick={{ fill: "#6b7280", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => "₹" + Math.round(v / 1000) + "k"} />
+                        <Tooltip formatter={(v: number) => inr(v)} cursor={{ fill: "#f3f4f6" }} contentStyle={TIP} />
+                        <Bar dataKey="value" fill="#111827" radius={[3, 3, 0, 0]} maxBarSize={42} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -272,7 +241,7 @@ export default function Home() {
             </div>
 
             <div className="card">
-              <div className="card-title"><h3>Top holdings</h3><button className="btn-link" onClick={() => setTab("holdings")}>View all →</button></div>
+              <div className="card-title"><h3>Holdings</h3><button className="btn-link-muted" onClick={() => setTab("holdings")}>View all</button></div>
               <HoldingsTable positions={summary.positions.slice(0, 6)} />
             </div>
           </>
@@ -301,34 +270,34 @@ export default function Home() {
                   <div className="field"><label>Quantity</label><input className="input" placeholder="10" type="number" step="any" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} /></div>
                   <div className="field"><label>Price</label><input className="input" placeholder="2500" type="number" step="any" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} /></div>
                   <div className="field"><label>Fees</label><input className="input" placeholder="0" type="number" step="any" value={form.fees} onChange={e => setForm({ ...form, fees: e.target.value })} /></div>
-                  <div className="field span2"><label>Amount (cash events only)</label><input className="input" placeholder="Dividend / deposit / withdrawal amount" type="number" step="any" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
+                  <div className="field span2"><label>Amount (cash events only)</label><input className="input" placeholder="Optional" type="number" step="any" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
                   <button className="btn span2" type="submit">Add transaction</button>
                 </form>
               </div>
 
               <div className="card">
-                <div className="card-title"><h3>Import broker CSV</h3><span>Validation on</span></div>
+                <div className="card-title"><h3>Import CSV</h3><span>Broker export</span></div>
                 <div className="dropzone" onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
                   onDrop={e => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f) importCsv(f); }}
-                  style={drag ? { borderColor: "rgba(245,196,81,.7)", background: "rgba(245,196,81,.06)" } : undefined}>
-                  <div style={{ fontSize: 22, marginBottom: 6 }}>⇪</div>
-                  <div style={{ color: "#dbe4f0", marginBottom: 4 }}>Drop a CSV here</div>
-                  <div style={{ fontSize: 12, marginBottom: 12 }}>or</div>
+                  style={drag ? { borderColor: "#6b7280", background: "#f3f4f6" } : undefined}>
+                  <div style={{ marginBottom: 10 }}>Drop a CSV file here, or</div>
                   <label className="btn" style={{ display: "inline-block", cursor: "pointer" }}>
                     Choose file<input type="file" accept=".csv" style={{ display: "none" }} onChange={e => { const f = e.target.files?.[0]; if (f) importCsv(f); e.target.value = ""; }} />
                   </label>
                 </div>
                 <div style={{ marginTop: 14 }}>
-                  <div className="nav-label" style={{ padding: 0 }}>Expected columns</div>
-                  <code style={{ display: "block", background: "rgba(6,9,16,.6)", border: "1px solid var(--line)", borderRadius: 9, padding: "9px 11px", fontSize: 11.5, color: "#fde68a", overflowX: "auto" }}>date, ticker, type, quantity, price, fees, amount</code>
-                  <p style={{ color: "var(--muted)", fontSize: 12.5, lineHeight: 1.6, marginTop: 10 }}>Bad rows are quarantined — one malformed line never breaks the import. Header names are flexible (e.g. <em>symbol</em>, <em>qty</em>, <em>trade_date</em>).</p>
+                  <div className="stat-label" style={{ marginBottom: 6 }}>Columns</div>
+                  <code className="code-line">date, ticker, type, quantity, price, fees, amount</code>
+                  <p style={{ color: "var(--muted)", fontSize: 12.5, lineHeight: 1.6, marginTop: 10, marginBottom: 0 }}>
+                    Header names are flexible (e.g. symbol, qty, trade_date). Invalid rows are skipped and reported — a bad line never breaks the import.
+                  </p>
                 </div>
               </div>
             </div>
 
             <div className="card">
-              <div className="card-title"><h3>Transaction ledger</h3><span>{txns.length} record{txns.length === 1 ? "" : "s"}</span></div>
-              {txns.length === 0 ? <div className="empty"><div className="empty-icon">⇄</div>No transactions yet.</div> : (
+              <div className="card-title"><h3>Transaction history</h3><span>{txns.length} record{txns.length === 1 ? "" : "s"}</span></div>
+              {txns.length === 0 ? <div className="empty">No transactions yet.</div> : (
                 <div className="table-wrap">
                   <table>
                     <thead><tr><th>Date</th><th>Ticker</th><th>Type</th><th className="right">Qty</th><th className="right">Price</th><th className="right">Fees</th><th className="right">Amount</th><th>Source</th></tr></thead>
@@ -336,8 +305,8 @@ export default function Home() {
                       {[...txns].reverse().map((t, i) => (
                         <tr key={(t.id as string) || i}>
                           <td>{t.trade_date}</td>
-                          <td><b>{t.ticker}</b></td>
-                          <td><span className={"pill " + (t.txn_type === "BUY" ? "pill-buy" : t.txn_type === "SELL" ? "pill-sell" : "pill-other")}>{t.txn_type}</span></td>
+                          <td><span className="asset-ticker">{t.ticker}</span></td>
+                          <td><span className={"tag " + (t.txn_type === "BUY" ? "tag-buy" : t.txn_type === "SELL" ? "tag-sell" : "tag-neutral")}>{t.txn_type}</span></td>
                           <td className="right">{Number(t.quantity)}</td>
                           <td className="right">{inr(Number(t.price))}</td>
                           <td className="right">{inr(Number(t.fees || 0))}</td>
@@ -358,7 +327,7 @@ export default function Home() {
 }
 
 function HoldingsTable({ positions }: { positions: any[] }) {
-  if (positions.length === 0) return <div className="empty"><div className="empty-icon">◈</div>No holdings yet — add a transaction or import a CSV.</div>;
+  if (positions.length === 0) return <div className="empty">No holdings yet. Add a transaction or import a CSV.</div>;
   return (
     <div className="table-wrap">
       <table>
@@ -366,18 +335,13 @@ function HoldingsTable({ positions }: { positions: any[] }) {
         <tbody>
           {positions.map((p: any) => (
             <tr key={p.ticker}>
-              <td>
-                <div className="ticker-cell">
-                  <div className="ticker-badge">{initials(p.ticker)}</div>
-                  <div><span className="ticker-name">{p.ticker}</span><span className="ticker-sub">{p.asset_type}</span></div>
-                </div>
-              </td>
-              <td><span className={"pill " + (p.asset_type === "etf" ? "pill-etf" : p.asset_type === "mutual_fund" ? "pill-mf" : "pill-stock")}>{p.sector}</span></td>
+              <td><div className="asset-cell"><span className="asset-ticker">{p.ticker}</span><span className="asset-sub">{p.asset_type}</span></div></td>
+              <td><span className="tag tag-neutral" style={{ textTransform: "none" }}>{p.sector}</span></td>
               <td className="right">{Number(p.qty).toLocaleString("en-IN", { maximumFractionDigits: 4 })}</td>
               <td className="right">{inr(p.avg_cost)}</td>
               <td className="right">{inr(p.price)}</td>
-              <td className="right"><b>{inr(p.value)}</b></td>
-              <td className={"right " + ((p.unrealized_pnl ?? 0) >= 0 ? "pos" : "neg")}>{(p.unrealized_pnl ?? 0) >= 0 ? "+" : ""}{inr(p.unrealized_pnl)}</td>
+              <td className="right" style={{ color: "var(--text)", fontWeight: 500 }}>{inr(p.value)}</td>
+              <td className={"right " + ((p.unrealized_pnl ?? 0) >= 0 ? "pos" : "neg")}>{inr(p.unrealized_pnl)}</td>
             </tr>
           ))}
         </tbody>
