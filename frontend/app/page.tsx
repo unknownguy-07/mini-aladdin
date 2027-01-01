@@ -141,7 +141,7 @@ export default function Home() {
   );
 
   const emailStr: string = session.user.email || "user";
-  const daily = { trade: "Overview", holdings: "Holdings", transactions: "Transactions" } as const;
+  const daily = { overview: "Overview", holdings: "Holdings", transactions: "Transactions" } as const;
 
   return (
     <div className="shell">
