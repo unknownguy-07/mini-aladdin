@@ -146,10 +146,15 @@ export default function Home() {
 
   async function addTxn(e: React.FormEvent) {
     e.preventDefault(); if (!portfolioId) return;
+    const isCA = form.txn_type === "SPLIT" || form.txn_type === "BONUS";
+    if (isCA && !(Number(form.quantity) > 0)) {
+      setMsg({ kind: "err", text: "SPLIT / BONUS needs a ratio greater than 0 in Quantity (e.g. 2 for a 1:2 split or 1:1 bonus)." });
+      return;
+    }
     const { error } = await supabase.from("transactions").insert({
       portfolio_id: portfolioId, user_id: session.user.id, trade_date: form.trade_date,
       ticker: form.ticker.toUpperCase(), txn_type: form.txn_type,
-      quantity: form.quantity || 0, price: form.price || 0, fees: form.fees || 0,
+      quantity: form.quantity || 0, price: isCA ? 0 : (form.price || 0), fees: isCA ? 0 : (form.fees || 0),
       amount: form.amount === "" ? null : form.amount, currency: "INR", source: "manual",
     });
     if (error) { setMsg({ kind: "err", text: error.message }); return; }
@@ -169,9 +174,12 @@ export default function Home() {
       if (!cols.some(c => c)) continue;
       const get = (names: string[]) => { for (const n of names) { const idx = headers.indexOf(n); if (idx >= 0) return cols[idx] || ""; } return ""; };
       const date = get(["date", "trade_date"]); const ticker = get(["ticker", "symbol"]); const type = get(["type", "txn_type"]).toUpperCase();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !ticker || !["BUY", "SELL", "DIVIDEND", "DEPOSIT", "WITHDRAWAL", "FEE"].includes(type)) { bad.push("line " + (i + 1)); continue; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !ticker || !["BUY", "SELL", "SPLIT", "BONUS", "DIVIDEND", "DEPOSIT", "WITHDRAWAL", "FEE"].includes(type)) { bad.push("line " + (i + 1)); continue; }
+      const quantity = Number(get(["quantity", "qty"]) || 0);
+      const isCA = type === "SPLIT" || type === "BONUS";
+      if (isCA && !(quantity > 0)) { bad.push("line " + (i + 1)); continue; }
       rows.push({ portfolio_id: portfolioId, user_id: session.user.id, trade_date: date, ticker: ticker.toUpperCase(), txn_type: type,
-        quantity: Number(get(["quantity", "qty"]) || 0), price: Number(get(["price"]) || 0), fees: Number(get(["fees"]) || 0),
+        quantity, price: isCA ? 0 : Number(get(["price"]) || 0), fees: isCA ? 0 : Number(get(["fees"]) || 0),
         amount: get(["amount"]) ? Number(get(["amount"])) : null, currency: get(["currency"]) || "INR", source: "csv" });
     }
     if (rows.length) { const { error } = await supabase.from("transactions").insert(rows); if (error) setMsg({ kind: "err", text: error.message }); }
@@ -207,6 +215,7 @@ export default function Home() {
         </div>
       </div>
       <div className="auth-note"><span>Open source</span><span>Event-sourced ledger</span><span>Self-hosted</span></div>
+      <p className="auth-disclaimer">Analytics and educational tool only — not investment advice.</p>
     </div>
   );
 
@@ -345,12 +354,12 @@ export default function Home() {
                 <form onSubmit={addTxn} className="form-grid">
                   <div className="field"><label>Date</label><input className="input" type="date" value={form.trade_date} onChange={e => setForm({ ...form, trade_date: e.target.value })} /></div>
                   <div className="field"><label>Ticker<Info side="left" text="The exchange symbol of the security, e.g. RELIANCE, TCS, HDFCBANK, INFY, NIFTYBEES. It must match the ticker in the securities table for prices and sector data to apply." /></label><input className="input" placeholder="RELIANCE" required value={form.ticker} onChange={e => setForm({ ...form, ticker: e.target.value })} /></div>
-                  <div className="field"><label>Type<Info text="BUY / SELL: purchase or sell a security (enter quantity and price). DIVIDEND / WITHDRAWAL: cash received (enter amount). DEPOSIT / FEE: cash added or paid (enter amount)." /></label>
+                  <div className="field"><label>Type<Info text="BUY / SELL: purchase or sell a security (enter quantity and price). DIVIDEND / WITHDRAWAL: cash received (enter amount). DEPOSIT / FEE: cash added or paid (enter amount). SPLIT / BONUS: corporate action — enter the ratio applied to your existing units (2 for a 1:2 split or a 1:1 bonus). No cash moves; units multiply and average cost per unit falls." /></label>
                     <select className="input" value={form.txn_type} onChange={e => setForm({ ...form, txn_type: e.target.value })}>
-                      {["BUY", "SELL", "DIVIDEND", "DEPOSIT", "WITHDRAWAL", "FEE"].map(t => <option key={t}>{t}</option>)}
+                      {["BUY", "SELL", "SPLIT", "BONUS", "DIVIDEND", "DEPOSIT", "WITHDRAWAL", "FEE"].map(t => <option key={t}>{t}</option>)}
                     </select>
                   </div>
-                  <div className="field"><label>Quantity<Info side="left" text="Number of units, shares or ETF units bought or sold. Ignored for cash events like dividends and fees." /></label><input className="input" placeholder="10" type="number" step="any" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} /></div>
+                  <div className="field"><label>{form.txn_type === "SPLIT" || form.txn_type === "BONUS" ? "Ratio" : "Quantity"}<Info side="left" text={form.txn_type === "SPLIT" || form.txn_type === "BONUS" ? "The ratio applied to your existing units of this security: 2 for a 1:2 split or a 1:1 bonus, 1.5 for a 1:2 bonus. Your total cost stays the same, so the average cost per unit falls. Price and fees are ignored." : "Number of units, shares or ETF units bought or sold. Ignored for cash events like dividends and fees."} /></label><input className="input" placeholder={form.txn_type === "SPLIT" || form.txn_type === "BONUS" ? "2" : "10"} type="number" step="any" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} /></div>
                   <div className="field"><label>Price<Info text="Price per unit at the time of the trade, in INR. For a BUY, this is what you paid; for a SELL, what you received." /></label><input className="input" placeholder="2500" type="number" step="any" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} /></div>
                   <div className="field"><label>Fees<Info side="left" text="Brokerage, taxes and other charges on this transaction. Fees reduce your returns and are added to buy cost or deducted from sale proceeds." /></label><input className="input" placeholder="0" type="number" step="any" value={form.fees} onChange={e => setForm({ ...form, fees: e.target.value })} /></div>
                   <div className="field span2"><label>Amount (cash events only)<Info text="For DIVIDEND, DEPOSIT, WITHDRAWAL or FEE: the total cash amount in INR. Leave blank for BUY and SELL, where cash is calculated from quantity × price." /></label><input className="input" placeholder="Optional" type="number" step="any" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
@@ -369,7 +378,7 @@ export default function Home() {
                   </label>
                 </div>
                 <div style={{ marginTop: 14 }}>
-                  <div className="stat-label" style={{ marginBottom: 6 }}>Columns<Info text="CSV must include date, ticker and type. quantity, price, fees and amount are optional. Accepted types: BUY, SELL, DIVIDEND, DEPOSIT, WITHDRAWAL, FEE. Dates must be YYYY-MM-DD." /></div>
+                  <div className="stat-label" style={{ marginBottom: 6 }}>Columns<Info text="CSV must include date, ticker and type. quantity, price, fees and amount are optional. Accepted types: BUY, SELL, SPLIT, BONUS, DIVIDEND, DEPOSIT, WITHDRAWAL, FEE. For SPLIT/BONUS, quantity is the ratio applied to existing units (2 = 1:2 split or 1:1 bonus) and price is ignored. Dates must be YYYY-MM-DD." /></div>
                   <code className="code-line">date, ticker, type, quantity, price, fees, amount</code>
                   <p style={{ color: "var(--muted)", fontSize: 12.5, lineHeight: 1.6, marginTop: 10, marginBottom: 0 }}>
                     Header names are flexible (e.g. symbol, qty, trade_date). Invalid rows are skipped and reported — a bad line never breaks the import.
@@ -389,7 +398,7 @@ export default function Home() {
                         <tr key={(t.id as string) || i}>
                           <td>{t.trade_date}</td>
                           <td><span className="asset-ticker">{t.ticker}</span></td>
-                          <td><span className={"tag " + (t.txn_type === "BUY" ? "tag-buy" : t.txn_type === "SELL" ? "tag-sell" : "tag-neutral")}>{t.txn_type}</span></td>
+                          <td><span className={"tag " + (t.txn_type === "BUY" ? "tag-buy" : t.txn_type === "SELL" ? "tag-sell" : t.txn_type === "SPLIT" || t.txn_type === "BONUS" ? "tag-ca" : "tag-neutral")}>{t.txn_type}</span></td>
                           <td className="right">{Number(t.quantity)}</td>
                           <td className="right">{inr(Number(t.price))}</td>
                           <td className="right">{inr(Number(t.fees || 0))}</td>
@@ -405,6 +414,8 @@ export default function Home() {
           </>
         )}
       </main>
+
+      <footer className="page-foot">Analytics and educational tool only — not investment advice.</footer>
     </div>
   );
 }

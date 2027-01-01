@@ -162,14 +162,13 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
           {isSchema && (
             <ol className="risk-steps">
               <li>Open your Supabase project → <b>SQL Editor</b> and run <code className="inline-code">supabase/schema_phase2.sql</code> from the repository.</li>
-              <li>Backfill price history once: <code className="inline-code">python -m mini_aladdin.backfill_history</code></li>
-              <li>Come back and press <b>Recompute</b>.</li>
+              <li>Come back and press <b>Recompute</b> — price history loads automatically.</li>
             </ol>
           )}
           {is422 && (
             <p className="risk-error-hint">
               Risk metrics need at least ~60–252 days of overlapping price history for your holdings and the NIFTY 50 benchmark.
-              Run <code className="inline-code">python -m mini_aladdin.backfill_history</code> to load history, then recompute.
+              Price history is fetched automatically when a ticker needs it — press <b>Retry</b> in a moment, or verify the ticker is listed on the NSE.
             </p>
           )}
           <div style={{ marginTop: 14 }}>
@@ -199,7 +198,7 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
   const corrTickers: string[] = corr?.tickers || [];
   const corrMatrix: (number | null)[][] = corr?.matrix || [];
   const corrOverlap: number[][] = corr?.overlap_days || [];
-  const corrAvg = useMemo(() => {
+  const corrAvg = (() => {
     const vals: number[] = [];
     for (let i = 0; i < corrTickers.length; i++) {
       for (let j = i + 1; j < corrTickers.length; j++) {
@@ -208,7 +207,7 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
       }
     }
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-  }, [corrTickers, corrMatrix]);
+  })();
 
   return (
     <>

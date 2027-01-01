@@ -8,9 +8,17 @@ export type Security = { ticker: string; name?: string; sector?: string; asset_t
 
 const D = (v: any) => Number(v || 0);
 
+export const CORPORATE_ACTION_TYPES = new Set(["SPLIT", "BONUS"]);
+
 export function buildHoldings(txns: Txn[]) {
   const out: Record<string, { qty: number; cost: number; realized: number }> = {};
-  const sorted = [...txns].sort((a, b) => a.trade_date.localeCompare(b.trade_date));
+  // Chronological order; same-day SPLIT/BONUS apply before trades (ex-date basis).
+  const sorted = [...txns].sort((a, b) => {
+    const d = String(a.trade_date).localeCompare(String(b.trade_date));
+    if (d !== 0) return d;
+    const ca = (tx: Txn) => (CORPORATE_ACTION_TYPES.has(String(tx.txn_type).toUpperCase()) ? 0 : 1);
+    return ca(a) - ca(b);
+  });
   for (const tx of sorted) {
     const t = tx.ticker.toUpperCase();
     const h = (out[t] ??= { qty: 0, cost: 0, realized: 0 });
@@ -19,6 +27,10 @@ export function buildHoldings(txns: Txn[]) {
     if (type === "BUY") {
       h.qty += qty;
       h.cost += qty * price + fees;
+    } else if (type === "SPLIT" || type === "BONUS") {
+      // quantity is the ratio applied to existing units (2 = 1:2 split or 1:1 bonus).
+      // Units multiply; total cost is unchanged, so average cost per unit falls.
+      if (h.qty > 0 && qty > 0) h.qty *= qty;
     } else if (type === "SELL") {
       if (h.qty > 0) {
         const avg = h.cost / h.qty;

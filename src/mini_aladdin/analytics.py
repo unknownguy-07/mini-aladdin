@@ -8,14 +8,30 @@ from datetime import date
 from decimal import Decimal
 from .xirr import xirr, flows_from_transactions
 
+CORPORATE_ACTION_TYPES = {"SPLIT", "BONUS"}
+
+
+def _ledger_order(tx: dict) -> tuple[str, int]:
+    """Chronological order; same-day corporate actions apply before trades.
+
+    A split/bonus on the ex-date changes the quantity basis for trades on that
+    date, so it must be folded in first.
+    """
+    d = str(tx.get("trade_date") or "")[:10]
+    t = str(tx.get("txn_type") or "").upper()
+    return (d, 0 if t in CORPORATE_ACTION_TYPES else 1)
+
 
 def build_holdings(transactions: list[dict]) -> dict[str, dict]:
     """Fold transactions into per-ticker quantity and cost (weighted average cost).
 
     Realized P&L on sells uses average cost at time of sale.
+    SPLIT / BONUS: `quantity` is the ratio applied to existing units (e.g. 2 for
+    a 1:2 split or a 1:1 bonus, 1.5 for 1:2 bonus). Units multiply, total cost
+    stays the same, so average cost per unit falls proportionally.
     """
     out: dict[str, dict] = {}
-    for tx in sorted(transactions, key=lambda t: t["trade_date"]):
+    for tx in sorted(transactions, key=_ledger_order):
         ticker = tx["ticker"].upper()
         t = tx["txn_type"].upper()
         qty = Decimal(str(tx.get("quantity") or 0))
@@ -25,6 +41,9 @@ def build_holdings(transactions: list[dict]) -> dict[str, dict]:
         if t == "BUY":
             h["qty"] += qty
             h["cost"] += qty * price + fees
+        elif t in CORPORATE_ACTION_TYPES:
+            if qty > 0 and h["qty"] > 0:
+                h["qty"] *= qty
         elif t == "SELL":
             if h["qty"] > 0:
                 avg = h["cost"] / h["qty"]

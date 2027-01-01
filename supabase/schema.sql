@@ -31,7 +31,7 @@ create table if not exists transactions (
   user_id     uuid not null references auth.users(id) on delete cascade,
   trade_date  date not null,
   ticker      text not null,
-  txn_type    text not null check (txn_type in ('BUY','SELL','DIVIDEND','DEPOSIT','WITHDRAWAL','FEE')),
+  txn_type    text not null check (txn_type in ('BUY','SELL','DIVIDEND','DEPOSIT','WITHDRAWAL','FEE','SPLIT','BONUS')),
   quantity    numeric(20,8) default 0,
   price       numeric(20,8) default 0,
   fees        numeric(20,8) default 0,
@@ -63,23 +63,55 @@ create table if not exists quarantine (
   created_at  timestamptz default now()
 );
 
--- Materialized view: current holdings per portfolio (derived, rebuildable)
+-- Materialized view: current holdings per portfolio (derived, rebuildable).
+-- SPLIT / BONUS semantics: `quantity` holds the ratio applied to existing units
+-- (2 = 1:2 split or 1:1 bonus). Units multiply; total cost is unchanged, so the
+-- average cost per unit falls. Corporate actions apply before same-day trades.
+-- Each BUY/SELL row's contribution to final quantity is scaled by the product of
+-- all corporate-action ratios that occurred AFTER it (window functions below).
 create or replace view holdings as
+with ordered as (
+  select
+    portfolio_id, user_id, ticker, txn_type,
+    coalesce(quantity, 0) as quantity,
+    coalesce(price, 0) as price,
+    coalesce(fees, 0) as fees,
+    case when txn_type in ('SPLIT','BONUS')
+         then greatest(coalesce(quantity, 0), 0)
+         else 1::numeric end as ratio,
+    row_number() over (
+      partition by portfolio_id, ticker
+      order by trade_date,
+               case when txn_type in ('SPLIT','BONUS') then 0 else 1 end
+    ) as rn
+  from transactions
+),
+cumulative as (
+  select o.*,
+    sum(ln(greatest(ratio, 1e-12))) over (
+      partition by portfolio_id, ticker order by rn
+      rows between unbounded preceding and current row
+    ) as ln_ratio_upto,
+    sum(ln(greatest(ratio, 1e-12))) over (
+      partition by portfolio_id, ticker
+    ) as ln_ratio_total
+  from ordered o
+)
 select
   portfolio_id,
   user_id,
   ticker,
-  sum(case when txn_type = 'BUY' then quantity
-           when txn_type = 'SELL' then -quantity
+  sum(case when txn_type = 'BUY' then quantity * exp(ln_ratio_total - ln_ratio_upto)
+           when txn_type = 'SELL' then -quantity * exp(ln_ratio_total - ln_ratio_upto)
            else 0 end) as quantity,
   sum(case when txn_type = 'BUY' then quantity * price + coalesce(fees,0)
            else 0 end) as total_buy_cost,
   sum(case when txn_type = 'SELL' then quantity * price - coalesce(fees,0)
            else 0 end) as total_sell_proceeds
-from transactions
+from cumulative
 group by portfolio_id, user_id, ticker
-having sum(case when txn_type = 'BUY' then quantity
-                when txn_type = 'SELL' then -quantity
+having sum(case when txn_type = 'BUY' then quantity * exp(ln_ratio_total - ln_ratio_upto)
+                when txn_type = 'SELL' then -quantity * exp(ln_ratio_total - ln_ratio_upto)
                 else 0 end) <> 0;
 
 -- RLS

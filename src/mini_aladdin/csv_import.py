@@ -1,7 +1,7 @@
 """CSV import with validation — bad rows go to quarantine, good rows land.
 
 Accepted columns (flexible header names):
-  date, ticker, type (BUY/SELL/DIVIDEND/DEPOSIT/WITHDRAWAL/FEE),
+  date, ticker, type (BUY/SELL/DIVIDEND/DEPOSIT/WITHDRAWAL/FEE/SPLIT/BONUS),
   quantity, price, fees, amount, currency
 
 Fool-proof rules:
@@ -15,7 +15,7 @@ import csv, io
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-VALID_TYPES = {"BUY", "SELL", "DIVIDEND", "DEPOSIT", "WITHDRAWAL", "FEE"}
+VALID_TYPES = {"BUY", "SELL", "DIVIDEND", "DEPOSIT", "WITHDRAWAL", "FEE", "SPLIT", "BONUS"}
 HEADER_ALIASES = {
     "date": {"date", "trade_date", "txn_date", "transaction date"},
     "ticker": {"ticker", "symbol", "scrip", "instrument", "isin"},
@@ -82,8 +82,12 @@ def import_csv(text: str, known_tickers: set[str] | None = None) -> dict:
             amount = Decimal(get("amount")) if get("amount") else None
             if t in ("BUY", "SELL") and qty <= 0:
                 raise ValueError("quantity must be > 0 for BUY/SELL")
+            if t in ("SPLIT", "BONUS") and qty <= 0:
+                raise ValueError("ratio (quantity) must be > 0 for SPLIT/BONUS")
             if t in ("BUY", "SELL") and price < 0:
                 raise ValueError("price must be >= 0")
+            if t in ("SPLIT", "BONUS"):
+                price = Decimal("0")
             valid.append({
                 "trade_date": d,
                 "ticker": ticker,

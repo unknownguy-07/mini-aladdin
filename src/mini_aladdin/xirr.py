@@ -73,6 +73,8 @@ def flows_from_transactions(transactions: list[dict], final_value: float, as_of:
     """Build XIRR cash flows from transactions + terminal value.
 
     BUY / FEE: negative. SELL / DIVIDEND / WITHDRAWAL: positive. DEPOSIT: negative.
+    SPLIT / BONUS: zero cash flow — a corporate action moves no money, it only
+    changes the unit count (and the unit count never enters the cash-flow math).
     """
     flows: list[tuple[date, float]] = []
     for tx in transactions:
@@ -92,6 +94,8 @@ def flows_from_transactions(transactions: list[dict], final_value: float, as_of:
             cf = Decimal(str(amount or 0))
         elif t in ("DEPOSIT", "FEE"):
             cf = -Decimal(str(amount or 0))
+        elif t in ("SPLIT", "BONUS"):
+            cf = Decimal("0")  # corporate action: no cash moves
         else:
             continue
         flows.append((d, float(cf)))

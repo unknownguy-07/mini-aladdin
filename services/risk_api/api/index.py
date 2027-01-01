@@ -25,6 +25,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from engine import DEFAULT_CONFIG, DEFAULT_SCENARIOS, ENGINE_VERSION, compute_risk  # noqa: E402
+from history_fetch import ensure_history  # noqa: E402
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY", "")
@@ -199,6 +200,42 @@ def _latest_price(client: httpx.Client, ticker: str) -> float | None:
         return None
 
 
+def _txn_order(t: dict) -> tuple[str, int]:
+    """Chronological order; same-day SPLIT/BONUS apply before trades (ex-date basis).
+
+    Matches analytics.py `_ledger_order` and analytics.ts buildHoldings sorting.
+    """
+    d = str(t.get("trade_date") or "")[:10]
+    return (d, 0 if str(t.get("txn_type") or "").upper() in ("SPLIT", "BONUS") else 1)
+
+
+def _holdings_from_txns(txns: list[dict]) -> dict[str, float]:
+    """Fold transactions into per-ticker quantities.
+
+    SPLIT/BONUS: `quantity` is the ratio applied to existing units (2 = 1:2
+    split or 1:1 bonus). Units multiply; total cost is unchanged (the engine
+    only needs quantities). Only positive net holdings are returned.
+    """
+    qty: dict[str, float] = {}
+    for t in sorted(txns, key=_txn_order):
+        ticker = str(t.get("ticker") or "").upper().strip()
+        if not ticker:
+            continue
+        typ = str(t.get("txn_type") or "").upper()
+        try:
+            q = float(t.get("quantity") or 0)
+        except (TypeError, ValueError):
+            q = 0.0
+        if typ in ("SPLIT", "BONUS"):
+            if q > 0:
+                qty[ticker] = qty.get(ticker, 0.0) * q
+        elif typ == "BUY":
+            qty[ticker] = qty.get(ticker, 0.0) + q
+        elif typ == "SELL":
+            qty[ticker] = qty.get(ticker, 0.0) - q
+    return {t: q for t, q in qty.items() if q > 1e-12}
+
+
 def _compute_portfolio_risk(client: httpx.Client, token: str, user_id: str,
                             portfolio_id: str, lookback_override: int | None,
                             force: bool) -> dict[str, Any]:
@@ -214,24 +251,10 @@ def _compute_portfolio_risk(client: httpx.Client, token: str, user_id: str,
 
     # 2. holdings from the ledger (transactions)
     txns = _get_all(client, "transactions", [
-        ("select", "ticker,txn_type,quantity"), ("portfolio_id", f"eq.{portfolio_id}"),
+        ("select", "ticker,txn_type,quantity,trade_date"), ("portfolio_id", f"eq.{portfolio_id}"),
         ("order", "trade_date.asc"),
     ])
-    qty: dict[str, float] = {}
-    for t in txns:
-        ticker = str(t.get("ticker") or "").upper().strip()
-        if not ticker:
-            continue
-        typ = str(t.get("txn_type") or "").upper()
-        try:
-            q = float(t.get("quantity") or 0)
-        except (TypeError, ValueError):
-            q = 0.0
-        if typ == "BUY":
-            qty[ticker] = qty.get(ticker, 0.0) + q
-        elif typ == "SELL":
-            qty[ticker] = qty.get(ticker, 0.0) - q
-    holdings = {t: q for t, q in qty.items() if q > 1e-12}
+    holdings = _holdings_from_txns(txns)
     if not holdings:
         raise HTTPException(422, "No holdings to analyse — add a BUY transaction first.")
 
@@ -266,6 +289,18 @@ def _compute_portfolio_risk(client: httpx.Client, token: str, user_id: str,
     except HTTPException as e:
         if e.status_code != 409:
             raise
+
+    # 4b. lazy auto-backfill: fetch history for any holding / benchmark / rate
+    #     index that lacks a usable series, so newly added tickers work without
+    #     a developer-run backfill command. Failures degrade gracefully.
+    auto_fetched: list[str] = []
+    auto_failed: list[str] = []
+    for t in sorted(set(holdings) | {benchmark, rate_index}):
+        status, _rows = ensure_history(client, t)
+        if status == "fetched":
+            auto_fetched.append(t)
+        elif status == "failed":
+            auto_failed.append(t)
 
     # 5. latest prices (prices table) — fall back to history if missing
     positions = []
@@ -367,6 +402,15 @@ def _compute_portfolio_risk(client: httpx.Client, token: str, user_id: str,
     result["cached"] = False
     result["computed_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
     result["data_freshness"] = {"latest_price_date": price_date}
+    if auto_fetched:
+        result["warnings"] = list(result.get("warnings") or []) + [
+            "Price history auto-loaded for: " + ", ".join(auto_fetched) + "."
+        ]
+    if auto_failed:
+        result["warnings"] = list(result.get("warnings") or []) + [
+            "No public price history found for: " + ", ".join(auto_failed)
+            + ". These holdings may be excluded from statistical metrics."
+        ]
 
     # 9. cache write (best effort; never fail the response because caching failed)
     try:
