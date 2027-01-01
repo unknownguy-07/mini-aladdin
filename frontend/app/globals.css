@@ -304,6 +304,11 @@ th .info-right::before { left: auto; right: 7px; transform: none; }
 
 .risk-two { grid-template-columns: 1.15fr 1fr; }
 
+/* ---------- Global markets tab ---------- */
+.gm-chart { height: 264px; margin-top: 6px; }
+.gm-controls { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gm-controls .seg button { font-size: 12px; padding: 5px 9px; }
+
 .var-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .var-block { border: 1px solid var(--line); border-radius: 8px; padding: 13px 14px 13px 16px; background: var(--surface-2); position: relative; }
 .var-block::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 8px 0 0 8px; }
