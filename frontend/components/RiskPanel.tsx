@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceDot } from "recharts";
 import { supabase } from "../lib/supabase";
 
 const API_URL = (process.env.NEXT_PUBLIC_RISK_API_URL || "http://localhost:8000").replace(/\/$/, "");
@@ -27,7 +27,7 @@ function Info({ text, side }: { text: string; side?: "left" | "right" }) {
 
 function corrColor(v: number | null, dark: boolean): string {
   if (v == null) return "var(--surface-2)";
-  const a = Math.min(0.68, 0.08 + Math.abs(v) * 0.6);
+  const a = Math.min(0.72, 0.10 + Math.abs(v) * 0.62);
   if (v >= 0) return dark ? `rgba(248,113,113,${a})` : `rgba(220,38,38,${a})`;
   return dark ? `rgba(45,212,191,${a})` : `rgba(13,148,136,${a})`;
 }
@@ -50,6 +50,7 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
+  const [hoverCell, setHoverCell] = useState<{ i: number; j: number } | null>(null);
   const forceRef = useRef(false);
   const reqId = useRef(0);
 
@@ -79,6 +80,7 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
           setError({ status: res.status, message });
           return;
         }
+        setHoverCell(null);
         setData(body);
       } catch {
         if (!cancelled && id === reqId.current) {
@@ -100,11 +102,17 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
   }
 
   const chart = useMemo(() => dark ? {
-    tip: { background: "#171c24", border: "1px solid #343d4a", borderRadius: 6, color: "#f3f4f6", fontSize: 12, boxShadow: "0 4px 12px rgba(0,0,0,.4)" },
-    grid: "#1c222b", axis: "#9ca3af", axisLine: "#232a34", portfolio: "#f3f4f6", benchmark: "#6b7280",
+    tip: { background: "#111111", border: "1px solid #2a2a2a", borderRadius: 8, color: "#f5f5f5", fontSize: 12, boxShadow: "0 10px 28px rgba(0,0,0,.7)" },
+    grid: "#181818", axis: "#8f8f8f", axisLine: "#262626", ref: "#3f3f3f",
+    portfolio: "#fafafa", benchmark: "#a3a3a3", trough: "#f87171",
+    areaFrom: "rgba(250,250,250,0.22)", areaTo: "rgba(250,250,250,0)",
+    surface: "#0a0a0a",
   } : {
-    tip: { background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: 6, color: "#111827", fontSize: 12, boxShadow: "0 4px 12px rgba(0,0,0,.06)" },
-    grid: "#eef0f3", axis: "#6b7280", axisLine: "#e5e7eb", portfolio: "#111827", benchmark: "#9ca3af",
+    tip: { background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: 8, color: "#111827", fontSize: 12, boxShadow: "0 10px 26px rgba(0,0,0,.10)" },
+    grid: "#eef0f3", axis: "#6b7280", axisLine: "#e5e7eb", ref: "#d1d5db",
+    portfolio: "#111827", benchmark: "#9ca3af", trough: "#b91c1c",
+    areaFrom: "rgba(17,24,39,0.16)", areaTo: "rgba(17,24,39,0)",
+    surface: "#ffffff",
   }, [dark]);
 
   const bar = (
@@ -188,6 +196,20 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
   const warnings: string[] = data.warnings || [];
   const stress: any[] = data.stress || [];
 
+  const corrTickers: string[] = corr?.tickers || [];
+  const corrMatrix: (number | null)[][] = corr?.matrix || [];
+  const corrOverlap: number[][] = corr?.overlap_days || [];
+  const corrAvg = useMemo(() => {
+    const vals: number[] = [];
+    for (let i = 0; i < corrTickers.length; i++) {
+      for (let j = i + 1; j < corrTickers.length; j++) {
+        const x = corrMatrix[i]?.[j];
+        if (typeof x === "number") vals.push(x);
+      }
+    }
+    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  }, [corrTickers, corrMatrix]);
+
   return (
     <>
       {bar}
@@ -215,12 +237,12 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
           </div>
           <div className="card stat">
             <div className="stat-label">Sharpe ratio<Info text="Return earned per unit of total risk: (annualized return − risk-free rate) ÷ annualized volatility. Higher is better. The risk-free rate is the return you could earn with no risk (India 10Y G-sec / setting in app_settings)." /></div>
-            <div className="stat-value">{m.sharpe == null ? "—" : num(m.sharpe)}</div>
+            <div className={"stat-value " + ((m.sharpe ?? 0) >= 0 ? "pos" : "neg")}>{m.sharpe == null ? "—" : num(m.sharpe)}</div>
             <div className="stat-foot">Return {pct(m.annualized_return)} vs rf {pct(m.risk_free_rate)}</div>
           </div>
           <div className="card stat">
             <div className="stat-label">Sortino ratio<Info text="Like the Sharpe ratio, but only penalises downside volatility — the size and frequency of losses below the risk-free rate. Upward swings don't count against you, which matches how most investors feel about risk." /></div>
-            <div className="stat-value">{m.sortino == null ? "—" : num(m.sortino)}</div>
+            <div className={"stat-value " + ((m.sortino ?? 0) >= 0 ? "pos" : "neg")}>{m.sortino == null ? "—" : num(m.sortino)}</div>
             <div className="stat-foot">Downside deviation {pct(m.downside_deviation)}</div>
           </div>
         </div>
@@ -230,7 +252,7 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
         </div>
       )}
 
-      <div className="two">
+      <div className="two risk-two">
         <div className="card">
           <div className="card-title">
             <h3>Value at Risk<Info side="left" text="Value at Risk (VaR) estimates the loss you would expect to exceed only rarely: at 95% confidence, roughly 1 trading day in 20 should lose more than this number. Shown as a positive loss amount in ₹ and as a % of portfolio value." /></h3>
@@ -243,8 +265,9 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
                   const cell = v[method]?.["1"]?.["95"];
                   const c99 = v[method]?.["1"]?.["99"];
                   return (
-                    <div className="var-block" key={method}>
+                    <div className={"var-block var-block-" + method} key={method}>
                       <div className="var-label">
+                        <span className={"vb-dot " + (method === "historical" ? "vb-hist" : "vb-param")} />
                         {method === "historical" ? "Historical VaR" : "Parametric VaR"}
                         <Info text={method === "historical"
                           ? "Historical (empirical) VaR: take the portfolio's actual daily returns over the lookback window and read off the loss at the chosen percentile. No distribution assumption, so fat tails and crashes are captured directly."
@@ -257,6 +280,9 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
                   );
                 })}
               </div>
+
+              <VarBars varData={v} />
+
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -297,31 +323,41 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
           )}
         </div>
 
-        <div className="card">
+        <div className="card risk-heat-card">
           <div className="card-title">
             <h3>Correlation matrix<Info text="Correlation measures how two holdings move together, from -1 (opposite directions) to +1 (in lockstep). Lower or negative correlations mean more diversification — one holding's losses are more likely to be offset by another's gains. Computed from pairwise overlapping daily returns; blank cells mean too little overlapping history." /></h3>
-            <span>{corr?.tickers?.length || 0} asset{(corr?.tickers?.length || 0) === 1 ? "" : "s"}</span>
+            <span>{corrTickers.length} asset{corrTickers.length === 1 ? "" : "s"}{corrAvg != null ? ` · avg ${corrAvg.toFixed(2)}` : ""}</span>
           </div>
-          {!corr || !corr.tickers || corr.tickers.length === 0 ? <div className="empty">No correlation data yet.</div> : (
+          {corrTickers.length === 0 ? <div className="empty">No correlation data yet.</div> : (
             <>
               <div className="heatmap-scroll">
-                <div className="heatmap" style={{ gridTemplateColumns: `84px repeat(${corr.tickers.length}, minmax(34px, 1fr))` }}>
+                <div className="heatmap" style={{ gridTemplateColumns: `minmax(78px, auto) repeat(${corrTickers.length}, minmax(46px, 1fr))` }}>
                   <div />
-                  {corr.tickers.map((t: string) => (
+                  {corrTickers.map((t: string) => (
                     <div key={"col-" + t} className="hm-col" title={t}>{shortTicker(t)}</div>
                   ))}
-                  {corr.tickers.map((rowT: string, i: number) => (
+                  {corrTickers.map((rowT: string, i: number) => (
                     <Fragment key={"row-" + rowT}>
                       <div className="hm-row" title={rowT}>{shortTicker(rowT)}</div>
-                      {corr.tickers.map((colT: string, j: number) => {
-                        const val = corr.matrix?.[i]?.[j];
-                        const n = corr.overlap_days?.[i]?.[j];
+                      {corrTickers.map((colT: string, j: number) => {
+                        const val = corrMatrix[i]?.[j];
+                        const n = corrOverlap[i]?.[j];
+                        const isHover = hoverCell?.i === i && hoverCell?.j === j;
+                        const dim = hoverCell != null && !isHover && hoverCell.i !== i && hoverCell.j !== j && hoverCell.i !== j && hoverCell.j !== i;
+                        const lightText = dark && val != null && Math.abs(val) >= 0.45;
                         return (
                           <div
                             key={rowT + "-" + colT}
-                            className="hm-cell"
-                            style={{ background: corrColor(val, dark) }}
+                            className={"hm-cell" + (i === j ? " hm-diag" : "") + (isHover ? " hm-active" : "") + (dim ? " hm-dim" : "")}
+                            style={{ background: corrColor(val, dark), color: lightText ? "#ffffff" : undefined }}
                             title={`${rowT} vs ${colT}: ${val == null ? "insufficient overlapping history" : val.toFixed(2)}${n ? ` (${n} common days)` : ""}`}
+                            tabIndex={0}
+                            role="img"
+                            aria-label={`${rowT} vs ${colT}: ${val == null ? "insufficient history" : val.toFixed(2)}`}
+                            onMouseEnter={() => setHoverCell({ i, j })}
+                            onMouseLeave={() => setHoverCell(null)}
+                            onFocus={() => setHoverCell({ i, j })}
+                            onBlur={() => setHoverCell(null)}
                           >
                             {val == null ? "—" : val.toFixed(2)}
                           </div>
@@ -331,11 +367,29 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
                   ))}
                 </div>
               </div>
-              <div className="hm-legend">
-                <span>-1</span><i className="hm-grad-neg" /><span>0</span><i className="hm-grad-pos" /><span>+1</span>
+              <div className="hm-footer">
+                <div className="hm-scale">
+                  <span>-1</span>
+                  <i className="hm-bar" />
+                  <span>0</span>
+                  <i className="hm-bar hm-bar-pos" />
+                  <span>+1</span>
+                </div>
+                <div className="hm-readout">
+                  {hoverCell ? (
+                    <>
+                      <b>{corrTickers[hoverCell.i]}</b> vs <b>{corrTickers[hoverCell.j]}</b> ·{" "}
+                      {corrMatrix[hoverCell.i]?.[hoverCell.j] == null
+                        ? "insufficient overlapping history"
+                        : <>correlation <b>{corrMatrix[hoverCell.i][hoverCell.j]!.toFixed(2)}</b> over {corrOverlap[hoverCell.i]?.[hoverCell.j] ?? "—"} common days</>}
+                    </>
+                  ) : (
+                    <span>Hover or focus a cell for pair details</span>
+                  )}
+                </div>
               </div>
               <p className="note">
-                Pairwise Pearson correlation of daily returns. Minimum {corr.min_pair_obs} common days required; hover a cell for the overlap count.
+                Pairwise Pearson correlation of daily returns. Minimum {corr.min_pair_obs} common days required; teal = negative, red = positive.
               </p>
             </>
           )}
@@ -420,7 +474,7 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
                   <td className="right">{num(p.beta)}</td>
                   <td className="right">{num(p.beta_r2)}</td>
                   <td>
-                    <span className={"tag " + (p.beta_source === "estimated" ? "tag-neutral" : "tag-neutral")} style={{ textTransform: "none" }}>
+                    <span className="tag tag-neutral" style={{ textTransform: "none" }}>
                       {p.beta_source === "estimated" ? "estimated" : "assumed"}
                     </span>
                   </td>
@@ -447,6 +501,48 @@ export default function RiskPanel({ portfolioId, dark }: { portfolioId: string |
   );
 }
 
+/* ---------------- VaR comparison bars ---------------- */
+function VarBars({ varData }: { varData: any }) {
+  const rows: [string, string, string][] = [
+    ["1", "95", "1-day 95%"],
+    ["1", "99", "1-day 99%"],
+    ["10", "95", "10-day 95%"],
+    ["10", "99", "10-day 99%"],
+  ];
+  const items = rows.map(([h, c, label]) => ({
+    label,
+    hist: varData.historical?.[h]?.[c]?.loss_pct ?? null,
+    param: varData.parametric?.[h]?.[c]?.loss_pct ?? null,
+  }));
+  const max = Math.max(0.0001, ...items.flatMap(it => [it.hist ?? 0, it.param ?? 0]));
+  const width = (x: number | null) => x == null ? 0 : Math.max(3, Math.min(100, (x / max) * 100));
+  return (
+    <div className="varbars">
+      <div className="varbars-head">
+        <span className="varbars-title">Loss size comparison (% of portfolio)</span>
+        <span className="varbars-legend">
+          <i className="vb-dot vb-hist" />Historical
+          <i className="vb-dot vb-param" />Parametric
+        </span>
+      </div>
+      {items.map(it => (
+        <div className="varbar-row" key={it.label}>
+          <div className="varbar-label">{it.label}</div>
+          <div className="varbar-tracks">
+            <div className="varbar-track"><div className="varbar-fill vb-hist" style={{ width: `${width(it.hist)}%` }} /></div>
+            <div className="varbar-track"><div className="varbar-fill vb-param" style={{ width: `${width(it.param)}%` }} /></div>
+          </div>
+          <div className="varbar-vals">
+            <span>{it.hist == null ? "—" : (it.hist * 100).toFixed(2) + "%"}</span>
+            <span>{it.param == null ? "—" : (it.param * 100).toFixed(2) + "%"}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- Stress scenario cards ---------------- */
 function MarketShockCard({ sc }: { sc: any }) {
   const shock = sc.params?.shock_pct;
   return (
@@ -539,6 +635,30 @@ function RateShockCard({ sc }: { sc: any }) {
   );
 }
 
+function ReplayTooltip({ active, payload, label, chart }: any) {
+  if (!active || !payload || payload.length === 0) return null;
+  const port = payload.find((p: any) => p.dataKey === "portfolio");
+  const bench = payload.find((p: any) => p.dataKey === "benchmark");
+  const row = (color: string, name: string, val: any) => (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, padding: "1px 0" }}>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--muted)" }}>
+        <i style={{ width: 7, height: 7, borderRadius: 4, background: color, display: "inline-block" }} />{name}
+      </span>
+      <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600, color: "var(--text)" }}>
+        {Number(val).toFixed(1)}
+        <span style={{ color: "var(--muted)", fontWeight: 400, marginLeft: 5 }}>({Number(val) - 100 >= 0 ? "+" : ""}{(Number(val) - 100).toFixed(1)}%)</span>
+      </span>
+    </div>
+  );
+  return (
+    <div style={{ ...chart.tip, padding: "8px 11px", minWidth: 150 }}>
+      <div style={{ color: "var(--muted)", fontSize: 11, marginBottom: 4 }}>{label}</div>
+      {port && row(chart.portfolio, "Portfolio", port.value)}
+      {bench && bench.value != null && row(chart.benchmark, "Nifty 50", bench.value)}
+    </div>
+  );
+}
+
 function ReplayCard({ sc, chart }: { sc: any; chart: any }) {
   const curve: any[] = sc.equity_curve || [];
   const bcurve: any[] = sc.benchmark_curve || [];
@@ -547,6 +667,11 @@ function ReplayCard({ sc, chart }: { sc: any; chart: any }) {
     portfolio: p.value,
     benchmark: bcurve[i]?.value ?? null,
   }));
+  const gradId = "replayFill-" + (sc.id || "x").replace(/[^a-zA-Z0-9_-]/g, "");
+  const trough = merged.length > 1 ? merged.reduce((a, b) => (b.portfolio < a.portfolio ? b : a)) : null;
+  const yVals = merged.flatMap(p => [p.portfolio, p.benchmark]).filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+  const yMin = Math.floor(Math.min(...yVals, 100) * 0.99);
+  const yMax = Math.ceil(Math.max(...yVals, 100) * 1.01);
   const srcLabel: Record<string, string> = { actual: "actual prices", beta: "beta estimate", mixed: "actual + beta gaps" };
   return (
     <div className="card" style={{ marginBottom: 12 }}>
@@ -562,21 +687,30 @@ function ReplayCard({ sc, chart }: { sc: any; chart: any }) {
       </div>
       {merged.length > 1 && (
         <>
-          <div style={{ height: 240, marginTop: 10 }}>
+          <div className="replay-chart">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={merged} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+              <ComposedChart data={merged} margin={{ top: 12, right: 14, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={chart.areaFrom} />
+                    <stop offset="100%" stopColor={chart.areaTo} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="0" stroke={chart.grid} vertical={false} />
-                <XAxis dataKey="date" tick={{ fill: chart.axis, fontSize: 11 }} tickFormatter={(d: any) => String(d).slice(5)} minTickGap={28} axisLine={{ stroke: chart.axisLine }} tickLine={false} />
-                <YAxis domain={["auto", "auto"]} tick={{ fill: chart.axis, fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toFixed(0)} width={36} />
-                <Tooltip contentStyle={chart.tip} labelFormatter={(d: any) => String(d)} formatter={(val: any, name: any) => [Number(val).toFixed(2), name === "portfolio" ? "Portfolio" : "Nifty 50"]} />
-                <Line type="monotone" dataKey="portfolio" stroke={chart.portfolio} strokeWidth={2} dot={false} name="portfolio" />
-                <Line type="monotone" dataKey="benchmark" stroke={chart.benchmark} strokeWidth={1.5} dot={false} strokeDasharray="4 3" name="benchmark" />
-              </LineChart>
+                <XAxis dataKey="date" tick={{ fill: chart.axis, fontSize: 11 }} tickFormatter={(d: any) => String(d).slice(5)} minTickGap={46} tickMargin={8} axisLine={{ stroke: chart.axisLine }} tickLine={false} />
+                <YAxis domain={[yMin, yMax]} tick={{ fill: chart.axis, fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => String(Math.round(v))} width={36} />
+                <ReferenceLine y={100} stroke={chart.ref} strokeDasharray="3 3" />
+                <Tooltip content={<ReplayTooltip chart={chart} />} cursor={{ stroke: chart.axisLine, strokeWidth: 1 }} />
+                <Area type="monotone" dataKey="portfolio" stroke={chart.portfolio} strokeWidth={2.2} fill={`url(#${gradId})`} dot={false} activeDot={{ r: 4, stroke: chart.surface, strokeWidth: 2, fill: chart.portfolio }} name="portfolio" />
+                <Line type="monotone" dataKey="benchmark" stroke={chart.benchmark} strokeWidth={1.6} strokeDasharray="5 3" dot={false} activeDot={{ r: 3, stroke: chart.surface, strokeWidth: 2, fill: chart.benchmark }} name="benchmark" />
+                {trough && <ReferenceDot x={trough.date} y={trough.portfolio} r={3.5} fill={chart.trough} stroke={chart.surface} strokeWidth={2} />}
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
           <div className="legend">
             <span><i style={{ background: chart.portfolio }} />Portfolio (₹100 start)</span>
-            <span><i style={{ background: chart.benchmark }} />Nifty 50 (₹100 start)</span>
+            <span><i style={{ background: chart.benchmark }} />Nifty 50 (₹100 start, dashed)</span>
+            {trough && <span><i style={{ background: chart.trough, borderRadius: "50%" }} />Trough {inr(trough.portfolio)} on {trough.date}</span>}
           </div>
         </>
       )}

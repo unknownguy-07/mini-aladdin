@@ -6,7 +6,7 @@ import { summarize, type Txn, type Security } from "../lib/analytics";
 import RiskPanel from "../components/RiskPanel";
 
 const LIGHT_COLORS = ["#111827", "#4b5563", "#9ca3af", "#d1d5db", "#0f766e", "#64748b", "#cbd5e1"];
-const DARK_COLORS = ["#f3f4f6", "#9ca3af", "#6b7280", "#d1d5db", "#2dd4bf", "#94a3b8", "#4b5563"];
+const DARK_COLORS = ["#f5f5f5", "#a3a3a3", "#737373", "#d4d4d4", "#2dd4bf", "#9ca3af", "#525252"];
 const inr = (n: number | null | undefined) => n == null ? "—" : "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 const pct = (n: number) => (n * 100).toFixed(1) + "%";
 
@@ -26,13 +26,13 @@ const CHART = {
   },
   dark: {
     colors: DARK_COLORS,
-    tip: { background: "#171c24", border: "1px solid #343d4a", borderRadius: 6, color: "#f3f4f6", fontSize: 12, boxShadow: "0 4px 12px rgba(0,0,0,.4)" },
-    pieStroke: "#12161c",
-    grid: "#1c222b",
-    axis: "#9ca3af",
-    axisLine: "#232a34",
-    cursor: "#1e242e",
-    bar: "#e5e7eb",
+    tip: { background: "#111111", border: "1px solid #2a2a2a", borderRadius: 6, color: "#f5f5f5", fontSize: 12, boxShadow: "0 4px 14px rgba(0,0,0,.7)" },
+    pieStroke: "#0a0a0a",
+    grid: "#181818",
+    axis: "#8f8f8f",
+    axisLine: "#262626",
+    cursor: "#161616",
+    bar: "#f5f5f5",
   },
 } as const;
 
