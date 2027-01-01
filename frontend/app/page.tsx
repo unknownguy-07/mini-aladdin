@@ -4,12 +4,60 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis
 import { supabase } from "../lib/supabase";
 import { summarize, type Txn, type Security } from "../lib/analytics";
 
-const COLORS = ["#111827", "#4b5563", "#9ca3af", "#d1d5db", "#0f766e", "#64748b", "#cbd5e1"];
+const LIGHT_COLORS = ["#111827", "#4b5563", "#9ca3af", "#d1d5db", "#0f766e", "#64748b", "#cbd5e1"];
+const DARK_COLORS = ["#f3f4f6", "#9ca3af", "#6b7280", "#d1d5db", "#2dd4bf", "#94a3b8", "#4b5563"];
 const inr = (n: number | null | undefined) => n == null ? "—" : "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 const pct = (n: number) => (n * 100).toFixed(1) + "%";
 
 type Tab = "overview" | "holdings" | "transactions";
-const TIP = { background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: 6, color: "#111827", fontSize: 12, boxShadow: "0 4px 12px rgba(0,0,0,.06)" };
+type Theme = "light" | "dark";
+
+const CHART = {
+  light: {
+    colors: LIGHT_COLORS,
+    tip: { background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: 6, color: "#111827", fontSize: 12, boxShadow: "0 4px 12px rgba(0,0,0,.06)" },
+    pieStroke: "#ffffff",
+    grid: "#eef0f3",
+    axis: "#6b7280",
+    axisLine: "#e5e7eb",
+    cursor: "#f3f4f6",
+    bar: "#111827",
+  },
+  dark: {
+    colors: DARK_COLORS,
+    tip: { background: "#171c24", border: "1px solid #343d4a", borderRadius: 6, color: "#f3f4f6", fontSize: 12, boxShadow: "0 4px 12px rgba(0,0,0,.4)" },
+    pieStroke: "#12161c",
+    grid: "#1c222b",
+    axis: "#9ca3af",
+    axisLine: "#232a34",
+    cursor: "#1e242e",
+    bar: "#e5e7eb",
+  },
+} as const;
+
+function ThemeToggle({ theme, onToggle, className }: { theme: Theme | null; onToggle: () => void; className?: string }) {
+  const dark = theme === "dark";
+  return (
+    <button
+      type="button"
+      className={"theme-toggle" + (className ? " " + className : "")}
+      onClick={onToggle}
+      title={dark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+    >
+      {dark ? (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      )}
+    </button>
+  );
+}
 
 export default function Home() {
   const [session, setSession] = useState<any>(null);
@@ -26,7 +74,27 @@ export default function Home() {
   const [msg, setMsg] = useState<{ kind: "ok" | "err" | "warn"; text: string } | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [drag, setDrag] = useState(false);
+  const [theme, setTheme] = useState<Theme | null>(null);
   const [form, setForm] = useState({ trade_date: new Date().toISOString().slice(0, 10), ticker: "", txn_type: "BUY", quantity: "", price: "", fees: "", amount: "" });
+
+  useEffect(() => {
+    let stored: string | null = null;
+    try { stored = localStorage.getItem("ma-theme"); } catch {}
+    const initial: Theme = stored === "dark" || stored === "light"
+      ? stored
+      : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    setTheme(initial);
+  }, []);
+
+  useEffect(() => {
+    if (!theme) return;
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem("ma-theme", theme); } catch {}
+  }, [theme]);
+
+  const toggleTheme = () => setTheme(t => (t === "dark" ? "light" : "dark"));
+  const isDark = theme === "dark";
+  const chart = isDark ? CHART.dark : CHART.light;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
@@ -119,6 +187,7 @@ export default function Home() {
   /* ---------------- Auth ---------------- */
   if (!session) return (
     <div className="auth-page">
+      <ThemeToggle theme={theme} onToggle={toggleTheme} className="auth-theme-toggle" />
       <div className="auth-brand"><div className="mark">M</div><span>Mini Aladdin</span></div>
       <div className="auth-card">
         <h2>{authMode === "signin" ? "Sign in" : "Create account"}</h2>
@@ -155,6 +224,7 @@ export default function Home() {
           </nav>
           <div className="account">
             <span className="account-email">{emailStr}</span>
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <button className="btn-link-muted" onClick={() => supabase.auth.signOut()}>Sign out</button>
           </div>
         </div>
@@ -208,15 +278,15 @@ export default function Home() {
                     <div style={{ height: 228 }}>
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
-                          <Pie data={sectorData} dataKey="value" nameKey="name" innerRadius={58} outerRadius={88} paddingAngle={2} stroke="#ffffff" strokeWidth={2}>
-                            {sectorData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                          <Pie data={sectorData} dataKey="value" nameKey="name" innerRadius={58} outerRadius={88} paddingAngle={2} stroke={chart.pieStroke} strokeWidth={2}>
+                            {sectorData.map((_, i) => <Cell key={i} fill={chart.colors[i % chart.colors.length]} />)}
                           </Pie>
-                          <Tooltip formatter={(v: number) => pct(v)} contentStyle={TIP} />
+                          <Tooltip formatter={(v: number) => pct(v)} contentStyle={chart.tip} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
                     <div className="legend">
-                      {sectorData.map((s, i) => <span key={s.name}><i style={{ background: COLORS[i % COLORS.length] }} />{s.name} · {pct(s.value)}</span>)}
+                      {sectorData.map((s, i) => <span key={s.name}><i style={{ background: chart.colors[i % chart.colors.length] }} />{s.name} · {pct(s.value)}</span>)}
                     </div>
                     {Object.keys(summary.allocation.by_asset_class).length > 0 && (
                       <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
@@ -238,11 +308,11 @@ export default function Home() {
                   <div style={{ height: 262 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={barData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="0" stroke="#eef0f3" vertical={false} />
-                        <XAxis dataKey="name" tick={{ fill: "#6b7280", fontSize: 11 }} axisLine={{ stroke: "#e5e7eb" }} tickLine={false} />
-                        <YAxis tick={{ fill: "#6b7280", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => "₹" + Math.round(v / 1000) + "k"} />
-                        <Tooltip formatter={(v: number) => inr(v)} cursor={{ fill: "#f3f4f6" }} contentStyle={TIP} />
-                        <Bar dataKey="value" fill="#111827" radius={[3, 3, 0, 0]} maxBarSize={42} />
+                        <CartesianGrid strokeDasharray="0" stroke={chart.grid} vertical={false} />
+                        <XAxis dataKey="name" tick={{ fill: chart.axis, fontSize: 11 }} axisLine={{ stroke: chart.axisLine }} tickLine={false} />
+                        <YAxis tick={{ fill: chart.axis, fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => "₹" + Math.round(v / 1000) + "k"} />
+                        <Tooltip formatter={(v: number) => inr(v)} cursor={{ fill: chart.cursor }} contentStyle={chart.tip} />
+                        <Bar dataKey="value" fill={chart.bar} radius={[3, 3, 0, 0]} maxBarSize={42} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -289,7 +359,7 @@ export default function Home() {
                 <div className="card-title"><h3>Import CSV</h3><span>Broker export</span></div>
                 <div className="dropzone" onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
                   onDrop={e => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f) importCsv(f); }}
-                  style={drag ? { borderColor: "#6b7280", background: "#f3f4f6" } : undefined}>
+                  style={drag ? { borderColor: "var(--muted)", background: "var(--hover-2)" } : undefined}>
                   <div style={{ marginBottom: 10 }}>Drop a CSV file here, or</div>
                   <label className="btn" style={{ display: "inline-block", cursor: "pointer" }}>
                     Choose file<input type="file" accept=".csv" style={{ display: "none" }} onChange={e => { const f = e.target.files?.[0]; if (f) importCsv(f); e.target.value = ""; }} />
