@@ -1,0 +1,21 @@
+name: Daily price sync
+
+on:
+  schedule:
+    - cron: "0 13 * * 1-5"   # 18:30 IST, weekdays
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PYTHONPATH: src
+        run: python -m mini_aladdin.sync_prices

@@ -1,0 +1,11 @@
+[project]
+name = "mini-aladdin"
+version = "0.1.0"
+description = "Open-source Mini Aladdin — event-sourced IBOR + factor risk engine"
+requires-python = ">=3.13"
+dependencies = ["fastapi", "pydantic", "uvicorn", "yfinance", "requests", "httpx"]
+[project.optional-dependencies]
+dev = ["pytest"]
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
