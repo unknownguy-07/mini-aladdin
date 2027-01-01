@@ -14,8 +14,19 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e .
-      - env:
+
+      - name: Daily latest prices
+        env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           PYTHONPATH: src
         run: python -m mini_aladdin.sync_prices
+
+      - name: Backfill full history (all securities + NIFTY50 + IN10Y)
+        # Idempotent upsert by (ticker, price_date) — new tickers get their full
+        # history automatically; re-running never double-counts.
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PYTHONPATH: src
+        run: python -m mini_aladdin.backfill_history
