@@ -9,6 +9,12 @@
   "markets": {
     "IN":    { "tz": "Asia/Kolkata" },
     "US":    { "tz": "America/New_York" },
+    "UK":    { "tz": "Europe/London" },
+    "DE":    { "tz": "Europe/Berlin" },
+    "FR":    { "tz": "Europe/Paris" },
+    "KR":    { "tz": "Asia/Seoul" },
+    "CN":    { "tz": "Asia/Shanghai" },
+    "AU":    { "tz": "Australia/Sydney" },
     "SG":    { "tz": "Asia/Singapore" },
     "ASIA":  { "tz": "Asia/Tokyo", "per_ticker_tz": { "^HSI": "Asia/Hong_Kong" } },
     "MACRO": { "tz": "America/New_York" }
@@ -29,6 +35,18 @@
     { "symbol": "BZ=F",      "market": "MACRO", "label": "Brent crude",         "close_local": "14:30", "move_flag_pct": 15 },
     { "symbol": "^TNX",      "market": "MACRO", "label": "US 10Y yield (x10)",  "close_local": "17:00", "move_flag_pct": 15 },
     { "symbol": "DX-Y.NYB",  "market": "MACRO", "label": "US dollar index",     "close_local": "17:00", "move_flag_pct": 4 },
+    { "symbol": "^FTSE",     "market": "UK",    "label": "FTSE 100",            "close_local": "16:30", "move_flag_pct": 6 },
+    { "symbol": "^GDAXI",    "market": "DE",    "label": "DAX",                 "close_local": "17:30", "move_flag_pct": 6 },
+    { "symbol": "^FCHI",     "market": "FR",    "label": "CAC 40",              "close_local": "17:30", "move_flag_pct": 6 },
+    { "symbol": "^STOXX50E", "market": "DE",    "label": "EURO STOXX 50",       "close_local": "17:30", "move_flag_pct": 6 },
+    { "symbol": "^KS11",     "market": "KR",    "label": "KOSPI",               "close_local": "15:30", "move_flag_pct": 8 },
+    { "symbol": "000001.SS", "market": "CN",    "label": "Shanghai Composite",  "close_local": "15:00", "move_flag_pct": 8 },
+    { "symbol": "^AXJO",     "market": "AU",    "label": "ASX 200",             "close_local": "16:10", "move_flag_pct": 6 },
+    { "symbol": "^RUT",      "market": "US",    "label": "Russell 2000",        "close_local": "16:00", "move_flag_pct": 8 },
+    { "symbol": "GLD",       "market": "MACRO", "label": "Gold (GLD ETF)",      "close_local": "16:00", "move_flag_pct": 5 },
+    { "symbol": "USO",       "market": "MACRO", "label": "WTI Oil (USO ETF)",   "close_local": "16:00", "move_flag_pct": 15 },
+    { "symbol": "EURUSD=X",  "market": "MACRO", "label": "EUR/USD",             "close_local": "17:00", "move_flag_pct": 3 },
+    { "symbol": "USDJPY=X",  "market": "MACRO", "label": "USD/JPY",             "close_local": "17:00", "move_flag_pct": 3 },
     { "symbol": "GIFT-NIFTY", "market": "IN",   "label": "GIFT Nifty",          "close_local": "15:30", "enabled": false,
       "note": "Not reliably available on yfinance. Placeholder source only - never invent rows; a warning is logged on every run." }
   ]
